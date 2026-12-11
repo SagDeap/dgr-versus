@@ -1,0 +1,21 @@
+# Local-only data: game dumps, logs, save backups, bridge traffic
+backups/
+bridge/
+logs/
+dumps/
+
+# Downloaded tools and their backups (not ours to redistribute)
+tools/UE4SS/
+tools/FModel/
+tools/_downloads/
+tools/_backup/
+
+# Native build inputs/outputs
+native/third_party/
+native/**/build/
+
+# Plan execution scratch
+.superpowers/
+
+__pycache__/
+*.pyc
