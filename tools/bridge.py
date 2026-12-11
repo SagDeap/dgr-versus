@@ -1,39 +1,77 @@
-"""Send a Lua snippet to the running game via the DGRBridge mod and print the result.
+"""Send Lua to a running game copy through the DGRBridge mod and print the result.
 
-Usage: python tools/bridge.py "out(1+1)"      or      python tools/bridge.py -f snippet.lua
+Each copy is addressed by its Steam profile name (persona); its files live in bridge/ as
+<name>.in.lua, <name>.out.txt and <name>.alive.json (refreshed every 2 s while the copy runs).
+
+Usage:
+    python tools/bridge.py --list
+    python tools/bridge.py --to <host> "out(1 + 1)"
+    python tools/bridge.py --to <host> -f snippet.lua
 """
-import os, sys, time, uuid
+import argparse
+import json
+import os
+import pathlib
+import sys
+import time
+import uuid
 
-BRIDGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'bridge')
-IN_PATH = os.path.join(BRIDGE, 'in.lua')
-OUT_PATH = os.path.join(BRIDGE, 'out.txt')
+BRIDGE = pathlib.Path(__file__).resolve().parents[1] / 'bridge'
 
 
-def send(code, timeout=15.0):
-    os.makedirs(BRIDGE, exist_ok=True)
+def instances(max_age_s: float = 10.0) -> dict[str, pathlib.Path]:
+    """Running copies: persona -> file prefix (bridge/<name>), from fresh alive files."""
+    found = {}
+    for alive in BRIDGE.glob('*.alive.json'):
+        try:
+            data = json.loads(alive.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            continue
+        if time.time() - data.get('t', 0) <= max_age_s:
+            found[data['persona']] = BRIDGE / data['dir']
+    return found
+
+
+def send(code: str, instance: str, timeout: float = 15.0) -> str:
+    base = instances().get(instance)
+    if base is None:
+        raise TimeoutError(f'game copy "{instance}" is not running (no fresh alive file in {BRIDGE})')
+    in_path = pathlib.Path(f'{base}.in.lua')
+    out_path = pathlib.Path(f'{base}.out.txt')
     rid = uuid.uuid4().hex[:8]
-    tmp = IN_PATH + '.tmp'
-    with open(tmp, 'w', encoding='utf-8') as f:
-        f.write(f'--#{rid}\n{code}\n')
-    os.replace(tmp, IN_PATH)
+    tmp = pathlib.Path(f'{in_path}.tmp')
+    tmp.write_text(f'--#{rid}\n{code}\n', encoding='utf-8')
+    os.replace(tmp, in_path)
     marker = f'--done #{rid}--'
     deadline = time.time() + timeout
     while time.time() < deadline:
         try:
-            with open(OUT_PATH, encoding='utf-8', errors='replace') as f:
-                text = f.read()
+            text = out_path.read_text(encoding='utf-8', errors='replace')
             if marker in text:
                 return text.replace(marker, '').rstrip()
         except FileNotFoundError:
             pass
         time.sleep(0.1)
-    return f'TIMEOUT: no answer for #{rid} (is the game running with DGRBridge?)'
+    raise TimeoutError(f'game copy "{instance}" did not answer #{rid} within {timeout:.0f} s')
+
+
+def main() -> None:
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--list', action='store_true', help='list running game copies')
+    parser.add_argument('--to', metavar='PERSONA', help='Steam profile name of the target copy')
+    parser.add_argument('-f', metavar='FILE', help='read Lua from a file')
+    parser.add_argument('code', nargs='*', help='Lua code')
+    args = parser.parse_args()
+    if args.list:
+        for persona, base in sorted(instances().items()):
+            print(f'{persona}\t{base.name}')
+        return
+    if not args.to:
+        parser.error('--to PERSONA is required (see --list)')
+    code = pathlib.Path(args.f).read_text(encoding='utf-8') if args.f else ' '.join(args.code)
+    print(send(code, args.to))
 
 
 if __name__ == '__main__':
-    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
-    if len(sys.argv) >= 3 and sys.argv[1] == '-f':
-        code = open(sys.argv[2], encoding='utf-8').read()
-    else:
-        code = ' '.join(sys.argv[1:])
-    print(send(code))
+    main()

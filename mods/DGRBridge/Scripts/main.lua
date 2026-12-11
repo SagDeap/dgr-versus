@@ -1,11 +1,13 @@
--- DGRBridge: file-based Lua REPL used for research.
--- Put Lua into bridge\in.lua (first line "--#<id>"); it runs on the game thread,
--- and whatever it passes to out(...) lands in bridge\out.txt followed by "--done #<id>--".
+-- DGRBridge: file-based Lua REPL for research and tests, addressed per game copy.
+-- Two copies run on one PC under two Steam accounts, so each copy names its files after its Steam
+-- profile: bridge\<DGR_InstanceDir(persona)>.in.lua / .out.txt / .alive.json. Files, not folders:
+-- plain Lua can only create a folder by spawning cmd, which flashes a console over the game.
+-- Put Lua into <name>.in.lua (first line "--#<id>"); it runs on the game thread, and whatever it
+-- passes to out(...) lands in <name>.out.txt followed by "--done #<id>--".
 -- Globals assigned by snippets persist between calls (shared env).
 
-local BRIDGE_DIR = [[C:\Users\<user>\Documents\multi_fix\bridge\]]
-local IN_PATH = BRIDGE_DIR .. "in.lua"
-local OUT_PATH = BRIDGE_DIR .. "out.txt"
+local BRIDGE_ROOT = [[C:\Users\<user>\Documents\multi_fix\bridge\]]
+local ALIVE_EVERY_TICKS = 8 -- 8 x 250 ms = 2 s
 
 local function ReadAll(path)
     local f = io.open(path, "rb")
@@ -20,6 +22,20 @@ local function WriteAll(path, s)
     if not f then return end
     f:write(s)
     f:close()
+end
+
+-- ASCII-safe name plus FNV-1a-32 of the raw UTF-8 bytes, so different profiles never share files.
+function DGR_InstanceDir(persona)
+    local safe = persona:gsub("[^A-Za-z0-9_-]", "_")
+    local h = 0x811C9DC5
+    for i = 1, #persona do
+        h = ((h ~ persona:byte(i)) * 0x01000193) & 0xFFFFFFFF
+    end
+    return string.format("%s-%08x", safe, h)
+end
+
+local function JsonString(s)
+    return '"' .. s:gsub('[\\"]', "\\%0"):gsub("%c", " ") .. '"'
 end
 
 local env = setmetatable({}, { __index = _G })
@@ -42,18 +58,41 @@ local function Run(code)
     return table.concat(buf, "\n")
 end
 
+local base = nil -- BRIDGE_ROOT .. <name>, set once the copy knows its Steam profile
+local persona = nil
+local ticks = 0
+
+local function Bind()
+    local ps = FindFirstOf("PlayerState")
+    if not ps or not ps:IsValid() then return end
+    local name = ps:GetPlayerName():ToString()
+    if name == "" then return end
+    persona = name
+    base = BRIDGE_ROOT .. DGR_InstanceDir(name)
+    print("[DGRBridge] bound to " .. base .. ".in.lua\n")
+end
+
 -- All Lua in this mod's state must run on the game thread: hooks fire there, and a lua_State
 -- touched from two threads at once gets corrupted (that is what crashed the game on 2026-12-12).
 -- So poll with LoopInGameThreadWithDelay, never LoopAsync. For the same reason, snippets sent
 -- through the bridge should be short queries; long-lived hooks belong in their own mod.
 LoopInGameThreadWithDelay(250, function()
-    local code = ReadAll(IN_PATH)
+    if not base then
+        Bind()
+        if not base then return false end
+    end
+    ticks = ticks + 1
+    if ticks % ALIVE_EVERY_TICKS == 1 then
+        WriteAll(base .. ".alive.json", string.format('{"persona": %s, "dir": %s, "t": %d}',
+            JsonString(persona), JsonString(DGR_InstanceDir(persona)), os.time()))
+    end
+    local code = ReadAll(base .. ".in.lua")
     if code and code ~= "" then
-        WriteAll(IN_PATH, "")
+        WriteAll(base .. ".in.lua", "")
         local id = code:match("^%-%-#(%S+)") or "?"
-        WriteAll(OUT_PATH, Run(code) .. "\n--done #" .. id .. "--\n")
+        WriteAll(base .. ".out.txt", Run(code) .. "\n--done #" .. id .. "--\n")
     end
     return false
 end)
 
-print("[DGRBridge] listening on " .. IN_PATH .. "\n")
+print("[DGRBridge] waiting for PlayerState to bind\n")
