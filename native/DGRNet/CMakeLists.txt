@@ -5,6 +5,7 @@ add_library(${TARGET} SHARED
     src/save_block.cpp
     src/file_guard.cpp
     src/script_dump.cpp
+    src/steam_net.cpp
 )
 
 target_include_directories(${TARGET} PRIVATE src)

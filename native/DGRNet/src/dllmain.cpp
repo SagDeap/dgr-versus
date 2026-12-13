@@ -10,6 +10,7 @@
 #include "file_guard.h"
 #include "save_block.h"
 #include "script_dump.h"
+#include "steam_net.h"
 
 using namespace RC;
 
@@ -17,6 +18,21 @@ namespace
 {
     constexpr const char* kVersion = "0.1.0";
     constexpr const char* kUE4SSCommit = "69732ea2";
+
+    // Steam IDs travel as decimal strings (Lua integers are signed 64-bit); "" from steam_net becomes nil.
+    auto set_id(const LuaMadeSimple::Lua& l, const std::string& id) -> int
+    {
+        if (id.empty()) l.set_nil();
+        else l.set_string(id);
+        return 1;
+    }
+
+    auto set_strings(const LuaMadeSimple::Lua& l, const std::vector<std::string>& items) -> int
+    {
+        auto table = l.prepare_new_table();
+        for (size_t i = 0; i < items.size(); ++i) table.add_pair(static_cast<int>(i + 1), items[i].c_str());
+        return 1;
+    }
 } // namespace
 
 class DGRNet : public CppUserModBase
@@ -112,6 +128,42 @@ class DGRNet : public CppUserModBase
         });
         table.add_pair("ScriptHex", [](const LuaMadeSimple::Lua& l) -> int {
             l.set_string(dgr::script::hex(std::string{l.get_string()}));
+            return 1;
+        });
+        // Steam lobby and P2P messages (steam_net.h); a lobby is found by the code its host tags it with.
+        table.add_pair("MySteamId", [](const LuaMadeSimple::Lua& l) -> int {
+            return set_id(l, dgr::net::my_steam_id());
+        });
+        table.add_pair("HostLobby", [](const LuaMadeSimple::Lua& l) -> int {
+            l.set_bool(dgr::net::host_lobby(std::string{l.get_string()}));
+            return 1;
+        });
+        table.add_pair("Lobby", [](const LuaMadeSimple::Lua& l) -> int {
+            return set_id(l, dgr::net::lobby());
+        });
+        table.add_pair("FindLobbies", [](const LuaMadeSimple::Lua& l) -> int {
+            return set_strings(l, dgr::net::find_lobbies(std::string{l.get_string()}));
+        });
+        table.add_pair("JoinLobby", [](const LuaMadeSimple::Lua& l) -> int {
+            l.set_bool(dgr::net::join_lobby(std::string{l.get_string()}));
+            return 1;
+        });
+        table.add_pair("LeaveLobby", [](const LuaMadeSimple::Lua& l) -> int {
+            dgr::net::leave_lobby();
+            return 0;
+        });
+        table.add_pair("Peer", [](const LuaMadeSimple::Lua& l) -> int {
+            return set_id(l, dgr::net::peer());
+        });
+        table.add_pair("Send", [](const LuaMadeSimple::Lua& l) -> int {
+            l.set_bool(dgr::net::send(std::string{l.get_string()}));
+            return 1;
+        });
+        table.add_pair("Poll", [](const LuaMadeSimple::Lua& l) -> int {
+            return set_strings(l, dgr::net::poll());
+        });
+        table.add_pair("NetError", [](const LuaMadeSimple::Lua& l) -> int {
+            l.set_string(dgr::net::last_error());
             return 1;
         });
         table.make_global("DGRNet");
