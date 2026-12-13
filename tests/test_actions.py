@@ -11,8 +11,8 @@ class ActionsTest(harness.BoutTestCase):
 
     def test_select_glass_advances_state(self):
         g = self.guest
-        self.assertTrue(harness.drive_until(g, 'Actions.State() == "SelectGlassPlayer"', 120))
-        harness.wait_for(g, 'FindFirstOf("BCS_ActorSelectionSubsystem"):IsSelectionEnabled()', 'true', 15)
+        # the first turn's tutorial still talks while glasses are selectable; GlassPickable waits for it
+        self.assertTrue(harness.drive_until(g, 'Actions.GlassPickable()', 120))
         g.lua(f'T_GLASS = {MAIN}.GlassPlacementHandler:GetGlassLeft()')
         self.assertEqual(g.value('Actions.SelectGlass(1)'), 'true')
         harness.wait_for(g, f'T_GLASS.SelectedBy:GetAddress() == {MAIN}.Player:GetAddress()', 'true', 5)
