@@ -1,6 +1,7 @@
 """Test harness: talks to the running game copies through the DGRBridge mod."""
 import json
 import pathlib
+import re
 import sys
 import time
 
@@ -17,13 +18,15 @@ class Game:
         self.persona = persona
 
     def lua(self, code: str, timeout: float = 15.0) -> str:
-        return bridge.send(code, self.persona, timeout)
-
-    def value(self, expr: str) -> str:
-        result = self.lua(f'out(tostring({expr}))')
-        if 'RUNTIME ERROR' in result or 'COMPILE ERROR' in result:
+        """Run a Lua chunk in the copy's bridge state; RuntimeError if it fails to compile or raises."""
+        result = bridge.send(code, self.persona, timeout)
+        # the bridge reports a failed chunk on a line of its own, after any out() output
+        if re.search(r'^(RUNTIME|COMPILE) ERROR: ', result, re.MULTILINE):
             raise RuntimeError(f'{self.persona}: {result}')
         return result
+
+    def value(self, expr: str) -> str:
+        return self.lua(f'out(tostring({expr}))')
 
 
 MODULES = ROOT / 'mods' / 'DGRVersus' / 'Scripts' / 'versus'
@@ -31,9 +34,7 @@ MODULES = ROOT / 'mods' / 'DGRVersus' / 'Scripts' / 'versus'
 
 def load(game: Game, name: str) -> None:
     """Load mods/DGRVersus/Scripts/versus/<name>.lua into the copy's bridge state as global <Name>."""
-    result = game.lua(f'{name.capitalize()} = dofile([[{MODULES / (name + ".lua")}]])')
-    if 'ERROR' in result:
-        raise RuntimeError(f'{game.persona}: loading {name}: {result}')
+    game.lua(f'{name.capitalize()} = dofile([[{MODULES / (name + ".lua")}]])')
 
 
 def wait_for(game: Game, expr: str, expected: str, timeout: float) -> None:

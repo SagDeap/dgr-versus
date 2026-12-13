@@ -24,6 +24,12 @@ class BenchTest(unittest.TestCase):
         self.assertEqual(self.host.value('DGR_T'), 'h')
         self.assertEqual(self.guest.value('DGR_T'), 'g')
 
+    def test_lua_errors_raise(self):
+        with self.assertRaisesRegex(RuntimeError, 'RUNTIME ERROR'):
+            self.host.lua('error("boom")')
+        with self.assertRaisesRegex(RuntimeError, 'COMPILE ERROR'):
+            self.host.lua('this is not lua')
+
     def test_instance_dir_is_ascii(self):
         spaced = self.host.value('DGR_InstanceDir("Сере на")')
         underscored = self.host.value('DGR_InstanceDir("Сере_на")')

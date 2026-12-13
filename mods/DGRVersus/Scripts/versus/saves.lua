@@ -1,9 +1,10 @@
 -- Saves: keep PvP from writing any save file.
 -- Loading this file has no side effects; it returns the module table.
 --
--- Every save seen so far goes through BCS_PlayerProgressSubsystem:AsyncSaveData. A UE4SS Lua hook
--- cannot skip the original function, so the actual blocking lives in the DGRNet C++ mod
--- (DGRNet.BlockSaves); this module counts write attempts and forwards Block() to it.
+-- A UE4SS Lua hook cannot skip the original function, so the actual blocking lives in the DGRNet C++ mod
+-- (DGRNet.BlockSaves): it silences BCS_PlayerProgressSubsystem:AsyncSaveData and sends every write into the
+-- save folder to a shadow folder, which also covers native code that saves without any UFunction.
+-- This module counts AsyncSaveData attempts and forwards Block() to DGRNet.
 
 local Saves = {}
 
