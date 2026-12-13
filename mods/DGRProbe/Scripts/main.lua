@@ -1,33 +1,10 @@
--- DGRProbe: first-contact probe for Drunken Goddess Reflux.
--- Dumps USMAP + C++ headers once a world is up, and logs game actors as they spawn.
+-- DGRProbe: first-contact probe for Drunken Goddess Reflux. Logs game actors as they spawn.
+-- It used to dump USMAP + C++ headers on its own after every start; each dump blocks the game thread ~4 s and
+-- the dumps are in dumps\ now, so dump on demand through the bridge instead: DumpUSMAP() GenerateSDK()
 
 local function Log(msg)
     print(string.format("[DGRProbe] %s\n", msg))
 end
-
-local function Try(label, fn)
-    local ok, err = pcall(fn)
-    if not ok then Log(label .. " failed: " .. tostring(err)) end
-end
-
-local dumpCount = 0
-local function DumpAll(reason)
-    dumpCount = dumpCount + 1
-    Log(string.format("dump #%d (%s)", dumpCount, reason))
-    Try("DumpUSMAP", DumpUSMAP)
-    Try("GenerateSDK", GenerateSDK)
-    Log("dump done")
-end
-
-RegisterInitGameStatePostHook(function(ContextParam)
-    local gs = ContextParam:get()
-    local name = gs:IsValid() and gs:GetFullName() or "<invalid>"
-    Log("InitGameState: " .. name)
-    -- Boot map first, then the main game map; the second dump sees more loaded classes.
-    if dumpCount < 2 then
-        ExecuteInGameThreadWithDelay(15000, function() DumpAll(name) end)
-    end
-end)
 
 RegisterBeginPlayPostHook(function(ContextParam)
     local actor = ContextParam:get()
