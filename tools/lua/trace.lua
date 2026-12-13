@@ -32,8 +32,8 @@ local RANDOM_FUNCTIONS = {
     "/Script/Engine.KismetMathLibrary:RandomUnitVector",
     "/Script/Engine.KismetMathLibrary:RandomRotator",
     "/Script/Engine.KismetMathLibrary:RandomPointInBoundingBox",
-    "/Script/Engine.KismetArrayLibrary:Array_Shuffle",
-    "/Script/Engine.KismetArrayLibrary:Array_Random",
+    -- Never the wildcard Array_Random / Array_Shuffle: a UE4SS hook breaks their output (the goddess AI then picks
+    -- no glass) until the game restarts, even after the hook is removed.
 }
 
 local NATIVE_CLASSES = {

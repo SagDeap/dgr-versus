@@ -76,7 +76,7 @@ class MirrorTest(unittest.TestCase):
         before = saves.snapshot()
         host, guest = harness.bench()
         for g in (host, guest):
-            for m in ('challenge', 'actions', 'force'):
+            for m in ('challenge', 'actions', 'force', 'goddess'):
                 harness.load(g, m)
             if g.value('Challenge.AtTitle()') != 'true':
                 g.lua('Challenge.ToTitle()')
@@ -85,6 +85,7 @@ class MirrorTest(unittest.TestCase):
             g.lua('DGRNet.BlockSaves(true)')
             # installed before the run starts, so both copies count their draws from the first one
             g.lua('Force.Install(4242)')
+            g.lua('Goddess.Install()')
             self.assertEqual(g.value('Challenge.StartNew()'), 'true')
         for g in (host, guest):
             harness.wait_for(g, 'Challenge.InMainGame()', 'true', 90)
@@ -94,8 +95,12 @@ class MirrorTest(unittest.TestCase):
         self.assertEqual(guest.value('Force.DrinkOptions()'), options)
         results = {}
 
+        # her glass is the guest's decision in PvP, not chance: both copies get the same one, the right glass (the
+        # player takes the first free one)
+        step = 'if Actions.State() == "SelectGlassPlayer" then Goddess.QueueGlass(3) end Actions.AutoStep()'
+
         def play(g):
-            results[g.persona] = harness.auto_bout(g, 6)
+            results[g.persona] = harness.auto_bout(g, 6, step=step)
         threads = [threading.Thread(target=play, args=(g,)) for g in (host, guest)]
         for t in threads:
             t.start()
@@ -105,6 +110,10 @@ class MirrorTest(unittest.TestCase):
                      for g in (host, guest)]
         for g in (host, guest):
             g.lua('Force.Uninstall()')
+            g.lua('Goddess.Uninstall()')
+        # the rules she offers also come from the account's progress (one seeded draw gave rule 14 on the host and 4
+        # on the guest): until the start snapshot carries them (phase 1) the bouts are compared up to the first rule
+        histories = [h[:next((i for i, line in enumerate(h) if line.startswith('rule ')), len(h))] for h in histories]
         n = min(len(h) for h in histories)
         self.assertGreater(n, 5, f'too few random points recorded: {histories}')
         self.maxDiff = None

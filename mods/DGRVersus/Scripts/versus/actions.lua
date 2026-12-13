@@ -16,6 +16,7 @@
 --   UsableTricks()        SkillItemIDs of hand cards that can be pressed now
 --   RuleOffered()         the goddess is offering a rule and waits for RuleAccept / RuleChange
 --   DrinksOffered()       the drawn bottles wait for PlayDrinks / RerollDrinks
+--   GlassPickable()       SelectGlassPlayer waits for SelectGlass (a tutorial script may still be talking first)
 --   AutoStep(hold)        one step of the simplest policy (play, no tricks, first free glass, accept rules,
 --                         discard the newest cards); only Advance() while the function `hold` returns true
 --
@@ -169,12 +170,40 @@ function Actions.ConfirmDiscard()
     return Once(ActiveState():GetFullName() .. "/discard", function() hand:ConfirmDiscard() end)
 end
 
+-- A Chobi script (the first turn's tutorial) can run while the glasses are already selectable: it talks, then its
+-- WaitSelectGlass command waits for the pick. A pick made while it still talks is never seen by the script and the
+-- turn hangs (handing the glass to the command later ends the script but not the turn), so picks wait for it.
+local function ScriptTalking()
+    local scripts = FindFirstOf("CBS_ScriptSubsystem")
+    if not Valid(scripts) then return false end
+    local talking = false
+    scripts.RunningInstances:ForEach(function(_, e)
+        local instance = e:get()
+        if Valid(instance) then
+            local command = instance.CurrentCommand
+            if not (Valid(command) and command:GetClass():GetFName():ToString() == "BCS_ChobiCommand_WaitSelectGlass") then
+                talking = true
+            end
+        end
+    end)
+    return talking
+end
+
+-- Glasses take a click (the turn's pick or a trick's target).
+local function SelectionOpen()
+    local selection = FindFirstOf("BCS_ActorSelectionSubsystem")
+    return Valid(selection) and selection:IsSelectionEnabled() and not ScriptTalking()
+end
+
+function Actions.GlassPickable()
+    return Actions.State() == "SelectGlassPlayer" and SelectionOpen()
+end
+
 function Actions.SelectGlass(slot)
     local m = Main()
     local getter = GLASS_GETTERS[slot]
     if m == nil or getter == nil or not Valid(m.GlassPlacementHandler) then return false end
-    local selection = FindFirstOf("BCS_ActorSelectionSubsystem")
-    if not Valid(selection) or not selection:IsSelectionEnabled() then return false end
+    if not SelectionOpen() then return false end
     local glass = m.GlassPlacementHandler[getter](m.GlassPlacementHandler)
     if not Valid(glass) or Valid(glass.SelectedBy) then return false end
     -- Selection stays enabled while the pick animation plays, so one SelectGlassPlayer would take a second glass.

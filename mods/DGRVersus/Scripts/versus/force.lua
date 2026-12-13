@@ -115,9 +115,10 @@ POINTS = {
         local item = ret and ret:get()
         return Valid(item) and tostring(item.SkillItemID) or "none"
     end },
-    -- Blueprint random nodes: the goddess AI's glass pick, cheers and voice variants; their result is not reported
-    { "/Script/Engine.KismetArrayLibrary:Array_Random", "pick" },
-    { "/Script/Engine.KismetArrayLibrary:Array_Shuffle", "arrayShuffle" },
+    -- Blueprint random nodes; their result is not reported. Not Array_Random / Array_Shuffle (the goddess AI's glass
+    -- pick, cheers, voice variants): they are wildcard functions, and UE4SS's hook re-reads their parameters by the
+    -- declared int32 types, so her pick gets no glass and the turn goes back to the player. The hook cannot be
+    -- taken off again either (UnregisterHook keeps UE4SS's wrapper on the function until the game restarts).
     { "/Script/Engine.KismetMathLibrary:RandomInteger", "int" },
     { "/Script/Engine.KismetMathLibrary:RandomIntegerInRange", "intRange" },
     { "/Script/Engine.KismetMathLibrary:RandomBool", "bool" },
