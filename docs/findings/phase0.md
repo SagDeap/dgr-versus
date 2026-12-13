@@ -56,6 +56,10 @@
 
 ## Точки случайности (задача 6) — подробности в `random-points.md`
 
+- Вся случайность боя, что нашлась, тянется из `rand()` UCRT внутри нативных функций, которые вызывает Blueprint (`SetupDrinkDeck`, `GlassPlacementHandler:Shuffle`, `GetAdditionalSkillRandom`, `SelectRandomFamSkillItem`, `AddDrinkToDeckRandom`), и в BP-узлах движка (`Array_Random` — выбор стакана ИИ богини). Навязана засевом `srand` в pre-хуке перед каждой точкой (`DGRNet.SeedRandom`, `versus/force.lua`): две копии с одной сессией тянут одинаково, пересылать результаты не нужно (тест-зеркало на двух копиях).
+- Новый забег наследует прогресс аккаунта: пул напитков, монеты, руку трюков. Зеркалу нужен стартовый снимок хоста до первого хода (пул напитков уже переносится `Force.SetDrinkOptions`).
+- Интерфейс отличается от плана: вместо `SetBoard/SetDeckOrder/SetFamSkill/SetSuggest/SetCoin` — `Install(session)`, `Uninstall`, `Capture`, `History`, `DrinkOptions/SetDrinkOptions`. Предлагать ли правило — не случайность (шкала правил), бросок монеты в бою бесконечного режима не встретился.
+
 ## Подмена стакана богини (задача 7)
 
 ## DGRNet: сборка (задача 8)

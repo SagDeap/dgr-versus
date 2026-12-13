@@ -74,13 +74,13 @@ def drive_until(game: Game, condition: str, timeout: float) -> bool:
     return False
 
 
-def auto_bout(game: Game, max_turns: int, timeout: float = 900) -> str:
-    """Play a whole bout with the simplest policy (Actions.AutoStep).
+def auto_bout(game: Game, max_turns: int, timeout: float = 900, step: str = 'Actions.AutoStep()') -> str:
+    """Play a whole bout with the simplest policy (Actions.AutoStep), or with the Lua chunk `step` run each tick.
     Returns 'bust_player' | 'bust_bartender' | 'bust_both', or 'timeout' after max_turns turns or timeout seconds.
     Lives here rather than in Lua: a Lua call cannot wait on the game thread."""
     turns, last, deadline = 0, None, time.time() + timeout
     while time.time() < deadline:
-        game.lua('Actions.AutoStep()')
+        game.lua(step)
         state = game.value('Actions.State()')
         if state in BUSTS:
             return BUSTS[state]

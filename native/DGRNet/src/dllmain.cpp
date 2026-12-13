@@ -5,6 +5,8 @@
 
 #include <Windows.h>
 
+#include <cstdlib>
+
 #include "file_guard.h"
 #include "save_block.h"
 
@@ -88,6 +90,17 @@ class DGRNet : public CppUserModBase
         });
         table.add_pair("ShadowDir", [](const LuaMadeSimple::Lua& l) -> int {
             l.set_string(dgr::files::shadow_dir());
+            return 1;
+        });
+        // The game draws its chance from the CRT's rand(): it imports rand/srand from the dynamic UCRT, as this DLL
+        // does, and the UCRT keeps the rand state per thread. Called on the game thread (any Lua hook), this seeds
+        // the game's next draws there; NextRandom() takes one draw from the same state.
+        table.add_pair("SeedRandom", [](const LuaMadeSimple::Lua& l) -> int {
+            std::srand(static_cast<unsigned int>(l.get_integer()));
+            return 0;
+        });
+        table.add_pair("NextRandom", [](const LuaMadeSimple::Lua& l) -> int {
+            l.set_integer(std::rand());
             return 1;
         });
         table.make_global("DGRNet");
