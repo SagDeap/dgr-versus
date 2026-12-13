@@ -41,7 +41,16 @@ def send(code: str, instance: str, timeout: float = 15.0) -> str:
     rid = uuid.uuid4().hex[:8]
     tmp = pathlib.Path(f'{in_path}.tmp')
     tmp.write_text(f'--#{rid}\n{code}\n', encoding='utf-8')
-    os.replace(tmp, in_path)
+    deadline = time.time() + 2
+    while True:
+        try:
+            os.replace(tmp, in_path)
+            break
+        except PermissionError:
+            # the game copy has the previous request open right now
+            if time.time() > deadline:
+                raise
+            time.sleep(0.02)
     marker = f'--done #{rid}--'
     deadline = time.time() + timeout
     while time.time() < deadline:

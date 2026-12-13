@@ -4,11 +4,13 @@ import pathlib
 import re
 import sys
 import time
+import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 
 import bridge  # noqa: E402
+import saves  # noqa: E402
 
 
 class Game:
@@ -53,3 +55,61 @@ def bench() -> tuple[Game, Game]:
     """(host, guest) as configured in tests/bench.json."""
     cfg = json.loads((ROOT / 'tests' / 'bench.json').read_text(encoding='utf-8'))
     return Game(cfg['host']), Game(cfg['guest'])
+
+
+BUSTS = {'BustPlayer': 'bust_player', 'BustBartender': 'bust_bartender', 'BustBoth': 'bust_both'}
+
+
+def drive_until(game: Game, condition: str, timeout: float) -> bool:
+    """Play the bout with Actions.AutoStep until the Lua condition is true, never acting while it is.
+    False if the bout ends (a Bust state) or the timeout passes first."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if game.value(condition) == 'true':
+            return True
+        if game.value('Actions.State()') in BUSTS:
+            return False
+        game.lua(f'Actions.AutoStep(function() return {condition} end)')
+        time.sleep(0.5)
+    return False
+
+
+def auto_bout(game: Game, max_turns: int, timeout: float = 900) -> str:
+    """Play a whole bout with the simplest policy (Actions.AutoStep).
+    Returns 'bust_player' | 'bust_bartender' | 'bust_both', or 'timeout' after max_turns turns or timeout seconds.
+    Lives here rather than in Lua: a Lua call cannot wait on the game thread."""
+    turns, last, deadline = 0, None, time.time() + timeout
+    while time.time() < deadline:
+        game.lua('Actions.AutoStep()')
+        state = game.value('Actions.State()')
+        if state in BUSTS:
+            return BUSTS[state]
+        if state == 'PlayDrinkToBoard' and last != state:
+            turns += 1
+            if turns > max_turns:
+                return 'timeout'
+        last = state
+        time.sleep(0.5)
+    return 'timeout'
+
+
+class BoutTestCase(unittest.TestCase):
+    """Each test gets a fresh endless-mode run in the guest copy with saves blocked, and the save files of both
+    accounts must be unchanged afterwards. Saves stay blocked: the run lives on in memory, and any later save
+    would write it, so restart the copy before playing it normally."""
+
+    def setUp(self):
+        self.before = saves.snapshot()
+        _, self.guest = bench()
+        g = self.guest
+        load(g, 'challenge')
+        load(g, 'actions')
+        if g.value('Challenge.AtTitle()') != 'true':
+            self.assertEqual(g.value('Challenge.ToTitle()'), 'true')
+            wait_for(g, 'Challenge.AtTitle()', 'true', 90)
+        g.lua('DGRNet.BlockSaves(true)')
+        self.assertEqual(g.value('Challenge.StartNew()'), 'true')
+        wait_for(g, 'Challenge.InMainGame()', 'true', 90)
+
+    def tearDown(self):
+        saves.assert_saves_unchanged(self.before)
