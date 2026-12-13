@@ -32,8 +32,19 @@ def instances(max_age_s: float = 10.0) -> dict[str, pathlib.Path]:
     return found
 
 
+def find(instance: str, wait_s: float = 3.0) -> pathlib.Path | None:
+    """File prefix of a running copy, or None. Waits a little: the copy truncates and rewrites its alive file every
+    2 s, and a read in between finds it empty."""
+    deadline = time.time() + wait_s
+    while True:
+        base = instances().get(instance)
+        if base is not None or time.time() >= deadline:
+            return base
+        time.sleep(0.1)
+
+
 def send(code: str, instance: str, timeout: float = 15.0) -> str:
-    base = instances().get(instance)
+    base = find(instance)
     if base is None:
         raise TimeoutError(f'game copy "{instance}" is not running (no fresh alive file in {BRIDGE})')
     in_path = pathlib.Path(f'{base}.in.lua')
