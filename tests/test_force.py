@@ -100,12 +100,19 @@ class MirrorTest(unittest.TestCase):
         step = 'if Actions.State() == "SelectGlassPlayer" then Goddess.QueueGlass(3) end Actions.AutoStep()'
 
         def play(g):
-            results[g.persona] = harness.auto_bout(g, 6, step=step)
+            # an exception in a thread would not fail the test by itself
+            try:
+                results[g.persona] = harness.auto_bout(g, 6, step=step)
+            except Exception as e:
+                results[g.persona] = e
         threads = [threading.Thread(target=play, args=(g,)) for g in (host, guest)]
         for t in threads:
             t.start()
         for t in threads:
             t.join()
+        for result in results.values():
+            if isinstance(result, Exception):
+                raise result
         histories = [g.lua('out(table.concat(Force.History(), string.char(10)))', timeout=30).splitlines()
                      for g in (host, guest)]
         for g in (host, guest):
