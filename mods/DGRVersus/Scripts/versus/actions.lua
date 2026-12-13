@@ -13,7 +13,7 @@
 --   RuleAccept()          SuggestChangeRules: accept the goddess's rule (right hand)
 --   RuleChange()          SuggestChangeRules: pay to refuse it (left hand)
 --   Advance()             not a decision: fast-forwards dialogue scripts, confirms tutorials, skips trick movies
---   UsableTricks()        SkillItemIDs of hand cards that can be pressed now
+--   UsableTricks()        SkillItemIDs of hand cards the game lets the player use now
 --   RuleOffered()         the goddess is offering a rule and waits for RuleAccept / RuleChange
 --   DrinksOffered()       the drawn bottles wait for PlayDrinks / RerollDrinks
 --   GlassPickable()       SelectGlassPlayer waits for SelectGlass (a tutorial script may still be talking first)
@@ -125,12 +125,21 @@ local function HandItems()
     return items
 end
 
+-- The card's own CanSelect stays true for a trick the game refuses (EBCS_TrickUseDenyReason, e.g. RequiredAlcohol),
+-- and then the press is silently ignored; the game's check is MainGameSubsystem:CanUseTrick.
+local function Usable(item)
+    local m = Main()
+    if m == nil or not m:CanUseTrick(item, {}) then return nil end
+    local card = CardFor(item)
+    return card and card.CanSelect and card or nil
+end
+
 function Actions.PlayTrick(skillItemId)
     if Hand() == nil then return false end
     for _, item in ipairs(HandItems()) do
         if Valid(item) and item.SkillItemID == skillItemId then
-            local card = CardFor(item)
-            if card and card.CanSelect then
+            local card = Usable(item)
+            if card then
                 return Once(card:GetFullName(), function() card:Pressed() end)
             end
         end
@@ -249,8 +258,7 @@ function Actions.UsableTricks()
     local ids = {}
     if Hand() == nil then return ids end
     for _, item in ipairs(HandItems()) do
-        local card = Valid(item) and CardFor(item) or nil
-        if card and card.CanSelect then ids[#ids + 1] = item.SkillItemID end
+        if Valid(item) and Usable(item) then ids[#ids + 1] = item.SkillItemID end
     end
     return ids
 end

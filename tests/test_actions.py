@@ -67,6 +67,23 @@ class ActionsTest(harness.BoutTestCase):
             g.lua('Actions.SelectGlass(1)')
             time.sleep(0.5)
 
+    def test_usable_tricks_follow_the_game_check(self):
+        g = self.guest
+        # trick 3 needs some alcohol first: on the first turn its card looks selectable, but the game ignores a press
+        progress = 'FindFirstOf("BCS_PlayerProgressSubsystem")'
+        trick3 = 'StaticFindObject("/Game/Bacchus/Gameplay/MainGame/SkillItem/DA_SkillItemV2_0003.DA_SkillItemV2_0003")'
+        g.lua(f'{progress}:AddCurrentSkillItemAllowOverLimit({trick3})')
+        hand_shown = 'Actions.State() == "SelectTrickCard" and FindFirstOf("WB_MainGame_BeforeStart_V2_C"):IsVisible()'
+        self.assertTrue(harness.drive_until(g, hand_shown, 120))
+        allowed = g.lua(f'''local ids = {{}}
+            for _, p in ipairs({progress}:GetCurrentSkillItems()) do
+                if {MAIN}:CanUseTrick(p:get(), {{}}) then ids[#ids + 1] = p:get().SkillItemID end
+            end
+            out(table.concat(ids, ","))''')
+        self.assertNotIn('3', allowed.split(','), 'the game already lets trick 3 be used on the first turn')
+        self.assertEqual(g.value('table.concat(Actions.UsableTricks(), ",")'), allowed)
+        self.assertEqual(g.value('Actions.PlayTrick(3)'), 'false')
+
     def test_full_bout_runs_unattended(self):
         self.assertIn(harness.auto_bout(self.guest, 40), ('bust_player', 'bust_bartender', 'bust_both'))
 
