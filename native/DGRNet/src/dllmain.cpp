@@ -9,6 +9,7 @@
 
 #include "file_guard.h"
 #include "save_block.h"
+#include "script_dump.h"
 
 using namespace RC;
 
@@ -101,6 +102,16 @@ class DGRNet : public CppUserModBase
         });
         table.add_pair("NextRandom", [](const LuaMadeSimple::Lua& l) -> int {
             l.set_integer(std::rand());
+            return 1;
+        });
+        // Blueprint bytecode for tools/bp_dump.py, to read how the game decides something (its Blueprint assets are not
+        // unpacked anywhere else). NameAt takes the address as a decimal or 0x string (Lua integers are signed).
+        table.add_pair("NameAt", [](const LuaMadeSimple::Lua& l) -> int {
+            l.set_string(dgr::script::name_at(std::stoull(std::string{l.get_string()}, nullptr, 0)));
+            return 1;
+        });
+        table.add_pair("ScriptHex", [](const LuaMadeSimple::Lua& l) -> int {
+            l.set_string(dgr::script::hex(std::string{l.get_string()}));
             return 1;
         });
         table.make_global("DGRNet");
