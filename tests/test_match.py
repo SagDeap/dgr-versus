@@ -116,6 +116,40 @@ class MatchTest(unittest.TestCase):
         self.assertNotEqual(status(self.host)['phase'], 'stopped')
         saves.assert_saves_unchanged(self.before)
 
+    def test_late_pick_steers_both_copies(self):
+        # a person takes seconds to decide; her glass must still be the one both copies give her
+        self.begin()
+        self.guest.lua('GODDESS = false')
+        self.wait_until("the goddess's first turn", lambda h, g: g['phase'] == 'her_turn', 300)
+        time.sleep(8)
+        self.assertEqual(self.guest.value('Match.PickGlass(3) or Match.PickGlass(2)'), 'true')
+        for g in (self.host, self.guest):
+            harness.wait_for(g, 'Goddess.LastResult() ~= "queued"', 'true', 30)
+            self.assertEqual(g.value('Goddess.LastResult()'), 'steered', g.persona)
+        saves.assert_saves_unchanged(self.before)
+
+    def test_turn_check_is_the_board_she_picks_from(self):
+        # the game swaps the drinks between the glasses a moment after the player's pick opens
+        self.begin()
+        self.guest.lua('GODDESS = false')
+        self.wait_until("the goddess's first turn", lambda h, g: g['phase'] == 'her_turn', 300)
+        for game in (self.host, self.guest):
+            turn = game.value('Match.Turns()[FindFirstOf("BCS_MainGameSubsystem").CurrentTurn + 1]').split(' | ')
+            self.assertEqual(len(turn), 3, f'{game.persona}: deck | board | alcohol: {turn}')
+            self.assertEqual(turn[1], game.value('table.concat(Force.Capture().board, " ")'), game.persona)
+        saves.assert_saves_unchanged(self.before)
+
+    def test_stalled_replay_stops_the_match(self):
+        self.begin()
+        self.wait_until('the bout runs', lambda h, g: h['phase'] == 'bout' and g['phase'] == 'bout', 180)
+        # an action the guest's game can never do, as when the runs have parted
+        self.guest.lua('Match.STALL_S = 5 Replay.Push("trick 424242")')
+        h, g = self.wait_until('both copies stop',
+                               lambda h, g: h['phase'] == 'stopped' and g['phase'] == 'stopped', 60)
+        self.assertEqual(g['reason'], "desync: this copy could not repeat the human's trick 424242")
+        self.assertEqual(h['reason'], g['reason'])
+        saves.assert_saves_unchanged(self.before)
+
     def test_desync_stops_both(self):
         # the guest's run parts from the host's right after it takes the host's start
         self.guest.lua('local apply = Snapshot.Apply '

@@ -12,7 +12,9 @@
 --   Stop(reason)      stop the match in both copies with that reason
 --   End()             unhook everything and leave the lobby (saves stay blocked until the game restarts)
 --   LastHistory()     Force.History() at the end of the last bout
+--   Turns()           this bout's turn checks so far, { [n] = "deck | board | alcohol" } (a copy)
 --   HER_TIMEOUT_S     how long the goddess may think; then a random free glass is taken for her
+--   STALL_S           how long the guest's copy may fail to repeat a human's action before the match stops
 --
 -- Messages (Proto kind and fields): host -> guest "start" bout seed snapshot, "act" n action, "turn" n capture,
 -- "bust" bout state; guest -> host "ready" bout, "glass" bout slot; either way "stop" reason.
@@ -21,9 +23,12 @@
 -- Start state and sends "start" with its start snapshot; the guest starts a run with that seed, applies the
 -- snapshot at its own Start and answers "ready", which releases the host. The host's Record entries go to the
 -- guest as "act" and into its Replay; an action the guest's own Record sees that Replay did not press is someone
--- clicking the goddess's copy. At the goddess's turn both copies hold until her glass is known. At each turn's
--- glass pick the host sends its deck and board ("turn"), and the guest compares them with its own. A bust costs
--- lives in both copies; the host's "bust" must equal the guest's.
+-- clicking the goddess's copy; an action the guest cannot repeat for STALL_S means the runs parted. At the
+-- goddess's turn the host sends its deck, board and both drinkers' alcohol ("turn"), the guest compares them with
+-- its own, and both copies hold until her glass is known. (Not at the player's pick: the game swaps the drinks
+-- between the glasses a moment after the pick opens, so a board read then depends on timing.) A bust costs lives
+-- in both copies; the host's "bust" must equal the guest's. What happens goes to the UE4SS log ("[DGRVersus]
+-- match: ...").
 
 local Link = require("versus.link")
 local Challenge = require("versus.challenge")
@@ -35,7 +40,7 @@ local Snapshot = require("versus.snapshot")
 local Record = require("versus.record")
 local Replay = require("versus.replay")
 
-local Match = { HER_TIMEOUT_S = 60 }
+local Match = { HER_TIMEOUT_S = 60, STALL_S = 60 }
 
 local LIVES = 3
 local BETWEEN_S = 5
@@ -43,7 +48,6 @@ local START_HOLD_MS = 60000
 local HER_HOLD_MS = 120000
 local STATES = "/Game/Bacchus/Gameplay/MainGame/State/"
 local START_STATE = STATES .. "GA_MainGameState_Start.GA_MainGameState_Start_C"
-local PICK_STATE = STATES .. "GA_MainGameState_SelectGlassPlayer.GA_MainGameState_SelectGlassPlayer_C"
 local HER_STATE = STATES .. "GA_MainGameState_SelectGlassBartender.GA_MainGameState_SelectGlassBartender_C"
 local SLOTS = { "GetGlassLeft", "GetGlassCenter", "GetGlassRight" }
 -- lives each bust costs
@@ -57,6 +61,23 @@ local match = nil    -- the match between Begin and End
 local watching = {}  -- class path -> true once NotifyOnNewObject watches it (cannot be undone in UE4SS)
 
 local function Valid(o) return o ~= nil and o:IsValid() end
+
+local function Log(fmt, ...)
+    print("[DGRVersus] match: " .. string.format(fmt, ...) .. "\n")
+end
+
+-- a message's fields for the log (a start snapshot is long)
+local function Fields(f)
+    local t = {}
+    for i, v in ipairs(f) do t[i] = tostring(v) end
+    local s = table.concat(t, " ")
+    return #s > 160 and s:sub(1, 160) .. "..." or s
+end
+
+local function Send(kind, ...)
+    Log("send %s %s", kind, Fields({ ... }))
+    Link.Send(kind, ...)
+end
 
 local function Glass(slot)
     local m = FindFirstOf("BCS_MainGameSubsystem")
@@ -86,12 +107,13 @@ end
 local function Stopped(reason)
     if match.phase == "stopped" or match.phase == "over" then return end
     match.phase, match.reason = "stopped", reason
+    Log("stopped: %s", tostring(reason))
     Unhook()
 end
 
 function Match.Stop(reason)
     if match == nil or match.phase == "stopped" or match.phase == "over" then return end
-    if Link.State() == "ready" then Link.Send("stop", reason) end
+    if Link.State() == "ready" then Send("stop", reason) end
     Stopped(reason)
 end
 
@@ -104,13 +126,21 @@ local function NewBout(bout, seed, snapshot)
     match.turns, match.hostTurns = {}, {}
     match.herTurn, match.herSince, match.herGlasses = false, nil, {}
     match.bust, match.hostBust, match.betweenUntil = nil, nil, nil
+    match.progress, match.goddess = os.clock(), Goddess.LastResult()
     Replay.Clear()
+    Log("bout %s starting (seed %s)", tostring(bout), tostring(seed))
 end
 
--- "deck | board" of this turn, as Force sees it
-local function Capture()
+local function Alcohol(m, who)
+    local s = Valid(m[who]) and m[who].DrinkerStatus or nil
+    return Valid(s) and string.format("%d/%d", s.AlcoholCurrent, s.AlcoholMax) or "-"
+end
+
+-- "deck | board | the human's alcohol, the goddess's" of this turn, deck and board as Force sees them
+local function Capture(m)
     local c = Force.Capture()
-    return c.deck .. " | " .. table.concat(c.board, " ")
+    return string.format("%s | %s | %s %s", c.deck, table.concat(c.board, " "), Alcohol(m, "Player"),
+        Alcohol(m, "Bartender"))
 end
 
 local function CompareTurn(n)
@@ -133,21 +163,20 @@ local function OnStart()
     Gate.Hold("start", START_HOLD_MS)
 end
 
--- A turn's glass pick: the deck and board this turn was dealt (once a turn; a rule may give two picks).
-local function OnPick()
-    if match.phase ~= "bout" then return end
-    local m = FindFirstOf("BCS_MainGameSubsystem")
-    if not Valid(m) then return end
-    local n = m.CurrentTurn + 1
-    if match.turns[n] ~= nil then return end
-    match.turns[n] = Capture()
-    if match.role == "host" then Link.Send("turn", n, match.turns[n]) else CompareTurn(n) end
-end
-
--- The goddess's turn: hold until her glass is known.
+-- The goddess's turn: check the turn (once a turn; a rule may give her two picks), then hold until her glass is
+-- known.
 local function OnHerTurn()
     if match.phase ~= "bout" then return end
+    local m = FindFirstOf("BCS_MainGameSubsystem")
+    if Valid(m) and match.turns[m.CurrentTurn + 1] == nil then
+        local n = m.CurrentTurn + 1
+        match.turns[n] = Capture(m)
+        Log("turn %d: %s", n, match.turns[n])
+        if match.role == "host" then Send("turn", n, match.turns[n]) else CompareTurn(n) end
+        if match.phase ~= "bout" then return end
+    end
     match.herTurn, match.herSince, match.phase = true, os.clock(), "her_turn"
+    Log("her turn")
     Gate.Hold("her glass", HER_HOLD_MS)
 end
 
@@ -162,6 +191,7 @@ local function Watch(path, callback)
 end
 
 local function Receive(kind, f)
+    Log("got %s %s", kind, Fields(f))
     if kind == "stop" then
         Stopped(f[1])
     elseif match.role == "host" and kind == "ready" then
@@ -222,11 +252,12 @@ local function StartTick()
     if match.role == "host" then
         if not match.startSent then
             match.startSent = true
-            Link.Send("start", match.bout, match.seed, Snapshot.Take())
+            Send("start", match.bout, match.seed, Snapshot.Take())
         end
         if match.guestReady then
             Gate.Release("start")
             match.phase = "bout"
+            Log("bout %d runs", match.bout)
         end
     else
         local ok, key = Snapshot.Apply(match.snapshot)
@@ -234,9 +265,10 @@ local function StartTick()
             Match.Stop("the host's start did not apply here: " .. tostring(key))
             return
         end
-        Link.Send("ready", match.bout)
+        Send("ready", match.bout)
         Gate.Release("start")
-        match.phase = "bout"
+        match.phase, match.progress = "bout", os.clock()
+        Log("bout %d runs", match.bout)
     end
 end
 
@@ -250,14 +282,15 @@ local function Bust(state)
     match.herTurn = false
     Gate.Release("her glass")
     match.phase, match.betweenUntil = "between", os.clock() + BETWEEN_S
-    if match.role == "host" then Link.Send("bust", match.bout, state) else CompareBust() end
+    Log("bust: %s, lives human %d goddess %d", state, match.lives.human, match.lives.goddess)
+    if match.role == "host" then Send("bust", match.bout, state) else CompareBust() end
 end
 
 local function BoutTick()
     if match.role == "host" then
         for _, action in ipairs(Record.Take()) do
             match.acts = match.acts + 1
-            Link.Send("act", match.acts, action)
+            Send("act", match.acts, action)
         end
         if match.herTurn and #match.herGlasses > 0 then
             Goddess.QueueGlass(table.remove(match.herGlasses, 1))
@@ -265,15 +298,25 @@ local function BoutTick()
             Gate.Release("her glass")
         end
     else
-        if not Gate.IsHeld() then Replay.Tick() end
-        if #Replay.Unexpected() > 0 then
+        if Gate.IsHeld() or #Replay.Tick() > 0 or Replay.Pending() == 0 then match.progress = os.clock() end
+        local unexpected = Replay.Unexpected()
+        if #unexpected > 0 then
+            Log("local input: %s", table.concat(unexpected, ", "))
             Match.Stop("local input on the goddess's copy")
+            return
+        end
+        if os.clock() - match.progress >= Match.STALL_S then
+            Match.Stop("desync: this copy could not repeat the human's " .. tostring(Replay.Next()))
             return
         end
         if match.phase == "her_turn" and os.clock() - match.herSince >= Match.HER_TIMEOUT_S then
             local free = FreeSlots()
             if #free > 0 then Match.PickGlass(free[math.random(#free)]) end
         end
+    end
+    if Goddess.LastResult() ~= match.goddess then
+        match.goddess = Goddess.LastResult()
+        Log("her glass: %s", match.goddess)
     end
     local state = Actions.State()
     if BUSTS[state] ~= nil and match.bust == nil then Bust(state) end
@@ -288,6 +331,7 @@ local function Over()
     local human, goddess = match.lives.human > 0, match.lives.goddess > 0
     match.result = (human and "human") or (goddess and "goddess") or "draw"
     match.phase = "over"
+    Log("over: %s", match.result)
     Unhook()
     if not Challenge.AtTitle() then Challenge.ToTitle() end
 end
@@ -308,10 +352,10 @@ function Match.Begin(role)
     if Link.State() ~= "ready" then error("Match.Begin: the link is not ready (" .. Link.State() .. ")") end
     DGRNet.BlockSaves(true)
     match = { role = role, lives = { human = LIVES, goddess = LIVES }, history = {}, toTitle = false }
+    Log("begin as %s", role)
     NewBout(0, nil, nil)
     if role == "host" then NewBout(1, math.random(1, 0x7FFFFFFF), nil) end
     Watch(START_STATE, OnStart)
-    Watch(PICK_STATE, OnPick)
     Watch(HER_STATE, OnHerTurn)
     for state in pairs(BUSTS) do
         Watch(STATES .. "GA_MainGameState_" .. state .. ".GA_MainGameState_" .. state .. "_C", function() OnBust(state) end)
@@ -339,7 +383,7 @@ function Match.PickGlass(slot)
     local glass = Glass(slot)
     if glass == nil or Valid(glass.SelectedBy) then return false end
     Goddess.QueueGlass(slot)
-    Link.Send("glass", match.bout, slot)
+    Send("glass", match.bout, slot)
     match.herTurn, match.phase = false, "bout"
     Gate.Release("her glass")
     return true
@@ -368,6 +412,12 @@ end
 
 function Match.LastHistory()
     return match ~= nil and match.history or {}
+end
+
+function Match.Turns()
+    local turns = {}
+    if match ~= nil then for n, capture in pairs(match.turns) do turns[n] = capture end end
+    return turns
 end
 
 return Match

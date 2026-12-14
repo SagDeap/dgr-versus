@@ -5,6 +5,7 @@
 --   Tick()         click dialogue on (Actions.Advance), press the first queued action when the game waits for it;
 --                  returns the actions this copy's game has done since the last Tick, as { strings } (call it often)
 --   Pending()      how many queued actions the game here has not done yet
+--   Next()         the first of them, or nil
 --   Unexpected()   actions this copy's game did that the host never did (someone clicked here), since the last call
 --   Clear()        forget everything (a new bout)
 --
@@ -81,6 +82,10 @@ end
 
 function Replay.Pending()
     return #queue
+end
+
+function Replay.Next()
+    return queue[1]
 end
 
 function Replay.Unexpected()
