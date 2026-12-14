@@ -3,7 +3,8 @@
 --
 --   Install()          watch the goddess's glass picks (again: no-op); works from the title screen or in a bout
 --   Uninstall()
---   QueueGlass(slot)   her next pick is glass 1/2/3 = left/center/right from the player's seat
+--   QueueGlass(slot)   her next pick is glass 1/2/3 = left/center/right from the player's seat (the pick she is
+--                      about to make, if her turn has begun and she has not picked yet)
 --   LastResult()       how her last queued pick went: "queued" (not yet), "steered" (she took the queued glass),
 --                      "taken" (it was not free, so her AI chose), "missed" (she took another one);
 --                      "ai" until something is queued
@@ -13,13 +14,16 @@
 -- Select(Glass). When the ability activates, the other free glasses get a stand-in owner (the player), so the queued
 -- glass is her only candidate; right after her Select the stand-ins are cleared. She picks it herself, on her own
 -- timing, with her own hand and the glass's own look. Array_Random is never hooked: a UE4SS hook breaks its output.
+-- In PvP her turn is held while a person decides, and the ability has activated by then: a glass queued while it
+-- is active and has not picked gets its stand-ins at once (the 0.5 s wait does not run while the game is paused).
 
 local Goddess = {}
 
 local FAM = "/Game/Bacchus/Gameplay/Character/Fam/Ability/GA_Fam_SelectGlass.GA_Fam_SelectGlass_C"
 local SLOTS = { "GetGlassLeft", "GetGlassCenter", "GetGlassRight" }
 
-local state = { installed = false, hooks = {}, notify = false, queued = nil, target = nil, standIns = {}, last = "ai" }
+local state = { installed = false, hooks = {}, notify = false, queued = nil, target = nil, standIns = {}, last = "ai",
+    ability = nil } -- ability: her running GA_Fam_SelectGlass until it picks
 
 local function Valid(o) return o ~= nil and o:IsValid() end
 
@@ -37,11 +41,8 @@ local function ClearStandIns()
     state.standIns = {}
 end
 
--- Her ability started: leave the queued glass as the only free one.
-local function OnActivate()
-    if not state.installed or state.queued == nil then return end
-    local slot = state.queued
-    state.queued = nil
+-- Leave the glass in that slot as her only free one.
+local function Steer(slot)
     local m = Main()
     if m == nil or not Valid(m.GlassPlacementHandler) or not Valid(m.Player) then
         state.last = "taken"
@@ -65,9 +66,21 @@ local function OnActivate()
     state.target = target
 end
 
+-- Her ability started: steer it to the queued glass, if one is queued yet.
+local function OnActivate(ability)
+    if not state.installed then return end
+    state.ability = ability:get()
+    if state.queued == nil then return end
+    local slot = state.queued
+    state.queued = nil
+    Steer(slot)
+end
+
 -- Her Select(Glass) has run (Blueprint hooks fire after the body).
 local function OnSelect()
-    if not state.installed or state.target == nil then return end
+    if not state.installed then return end
+    state.ability = nil
+    if state.target == nil then return end
     ClearStandIns()
     local m = Main()
     state.last = (m ~= nil and Valid(state.target) and Same(state.target.SelectedBy, m.Bartender)) and "steered" or "missed"
@@ -103,12 +116,16 @@ end
 function Goddess.Uninstall()
     ClearStandIns()
     for _, h in ipairs(state.hooks) do pcall(UnregisterHook, h[1], h[2], h[3]) end
-    state.hooks, state.installed, state.queued, state.target, state.last = {}, false, nil, nil, "ai"
+    state.hooks, state.installed, state.queued, state.target, state.last, state.ability = {}, false, nil, nil, "ai", nil
 end
 
 function Goddess.QueueGlass(slot)
-    state.queued = slot
     state.last = "queued"
+    if state.installed and Valid(state.ability) and state.ability.bIsActive and state.target == nil then
+        Steer(slot)
+    else
+        state.queued = slot
+    end
 end
 
 function Goddess.LastResult()

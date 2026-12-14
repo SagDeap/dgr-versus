@@ -5,6 +5,8 @@ from tests import harness
 
 MAIN = 'FindFirstOf("BCS_MainGameSubsystem")'
 GETTERS = ('GetGlassLeft', 'GetGlassCenter', 'GetGlassRight')
+BARTENDER_STATE = ('/Game/Bacchus/Gameplay/MainGame/State/GA_MainGameState_SelectGlassBartender.'
+                   'GA_MainGameState_SelectGlassBartender_C')
 # Who holds a glass: "her", "player", "free", or "gone" once the actor is destroyed. Glasses are kept from before the
 # picks: a taken glass leaves the board, and then GetGlassLeft/Center/Right no longer return it (or return null).
 # VersusTable(): the state, then owner/IsSelected of each glass, read in one game-thread call. During Cheer the two
@@ -97,6 +99,30 @@ class GoddessGlassTest(harness.BoutTestCase):
             self.assert_only_hers(table, slot, 'right after her pick')
             time.sleep(0.3)
             self.assert_only_hers(g.value('VersusTable()'), slot, '300 ms later', drunk_may_be_gone=True)
+            steered += 1
+        self.assertGreaterEqual(steered, 3, 'too few turns had the queued glass free')
+
+    def test_glass_queued_while_her_turn_waits_is_her_pick(self):
+        # in PvP her turn is held (the gate) until a person decides, seconds after her ability started
+        g = self.guest
+        harness.load(g, 'gate')
+        self.addCleanup(g.lua, 'T_HER_ARM = false Gate.Release("her")')
+        g.lua(f'if not T_HER_NOTIFY then T_HER_NOTIFY = true NotifyOnNewObject("{BARTENDER_STATE}", '
+              'function() if T_HER_ARM then T_HER_ARM = false Gate.Hold("her", 60000) end end) end')
+        steered = 0
+        for slot in (3, 2, 2, 3):
+            self.reach_player_pick()
+            g.lua(KEEP_GLASSES)
+            g.lua('T_HER_ARM = true')
+            self.assertEqual(g.value('Actions.SelectGlass(1)'), 'true')
+            harness.wait_for(g, 'Gate.IsHeld()', 'true', 30)
+            time.sleep(3)
+            g.lua(f'Goddess.QueueGlass({slot}) Gate.Release("her")')
+            table = self.her_pick()
+            if g.value('Goddess.LastResult()') == 'taken':
+                continue  # a rule let the player take two glasses
+            self.assertEqual(g.value('Goddess.LastResult()'), 'steered')
+            self.assert_only_hers(table, slot, 'right after her pick')
             steered += 1
         self.assertGreaterEqual(steered, 3, 'too few turns had the queued glass free')
 
