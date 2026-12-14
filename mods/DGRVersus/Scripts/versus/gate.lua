@@ -6,6 +6,7 @@
 --                             "gate timeout: <reason>".
 --   Release(reason)           end that hold; the match runs again once no reason holds it
 --   IsHeld()                  some reason holds the match
+--   Ticks()                   how many times the hold loop has run (diagnostics)
 --
 -- How (docs/findings/phase0.md, "The gate"): the world is paused (SetGamePaused), which stops ability tasks,
 -- timers and actor ticks while the UE4SS game-thread loop keeps running. Media players ignore the pause,
@@ -18,7 +19,8 @@ local Gate = {}
 local TICK_MS = 50
 
 local holds = {}       -- reason -> os.clock() deadline (MSVC's clock() is wall time since process start)
-local looping = false  -- the hold loop is running
+local loop = nil       -- the hold loop's handle while it runs
+local ticks = 0
 local pausedByUs = false
 local stoppedMovies = {} -- full name -> { player = UMediaPlayer, rate = number }
 
@@ -59,10 +61,12 @@ local function Lift()
     pausedByUs = false
 end
 
+-- This UE4SS keeps a LoopInGameThreadWithDelay loop running whatever its callback returns; only
+-- CancelDelayedAction ends it.
 local function Loop()
-    if looping then return end
-    looping = true
-    LoopInGameThreadWithDelay(TICK_MS, function()
+    if loop ~= nil then return end
+    loop = LoopInGameThreadWithDelay(TICK_MS, function()
+        ticks = ticks + 1
         local now = os.clock()
         for reason, deadline in pairs(holds) do
             if now >= deadline then
@@ -72,11 +76,11 @@ local function Loop()
         end
         if next(holds) == nil then
             Lift()
-            looping = false
-            return true
+            CancelDelayedAction(loop)
+            loop = nil
+            return
         end
         Apply()
-        return false
     end)
 end
 
@@ -94,5 +98,7 @@ end
 function Gate.IsHeld()
     return next(holds) ~= nil
 end
+
+function Gate.Ticks() return ticks end
 
 return Gate

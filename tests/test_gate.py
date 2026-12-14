@@ -79,5 +79,24 @@ class GateTest(harness.BoutTestCase):
         return float(self.guest.value(WORLD_TIME)) - before
 
 
+
+class GateLoopTest(unittest.TestCase):
+    """The hold loop ends with the last hold. This UE4SS keeps a LoopInGameThreadWithDelay loop running whatever its
+    callback returns, so a loop that only returns true would pile up one more per hold (final review)."""
+
+    def test_no_loop_runs_after_release(self):
+        _, g = harness.bench()
+        harness.load(g, 'gate')
+        self.addCleanup(g.lua, 'Gate.Release("t")')
+        for _ in range(3):
+            g.lua('Gate.Hold("t", 60000)')
+            time.sleep(0.3)
+            g.lua('Gate.Release("t")')
+        time.sleep(0.5)
+        ticks = int(g.value('Gate.Ticks()'))
+        time.sleep(1)
+        self.assertEqual(int(g.value('Gate.Ticks()')), ticks, 'a hold loop still runs with nothing held')
+
+
 if __name__ == '__main__':
     unittest.main()

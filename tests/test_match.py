@@ -10,14 +10,15 @@ MODULES = ('proto', 'link', 'challenge', 'actions', 'gate', 'force', 'goddess', 
 
 # The app's 100 ms loop as the tests run it in each copy: Match.Tick, the host's human (Actions.AutoStep every
 # 0.5 s while a bout runs, unless HUMAN is false) and the goddess (the first free of glasses 3, 2, 1 on her turn,
-# unless GODDESS is false). An error stops the loop and is kept in LOOP_ERROR.
+# unless GODDESS is false). An error stops the loop and is kept in LOOP_ERROR. This UE4SS keeps a loop running
+# whatever its callback returns, so the loop ends by CancelDelayedAction.
 LOOP = '''
 LOOP_ON, HUMAN, GODDESS, LOOP_ERROR = true, true, true, nil
 if not LOOP_RUNNING then
     LOOP_RUNNING = true
     local n = 0
-    LoopInGameThreadWithDelay(100, function()
-        if not LOOP_ON then LOOP_RUNNING = false return true end
+    LOOP_HANDLE = LoopInGameThreadWithDelay(100, function()
+        if not LOOP_ON then LOOP_RUNNING = false CancelDelayedAction(LOOP_HANDLE) return end
         local ok, err = pcall(function()
             Match.Tick()
             local s = Match.Status()
@@ -27,8 +28,10 @@ if not LOOP_RUNNING then
                 for _, slot in ipairs({ 3, 2, 1 }) do if Match.PickGlass(slot) then break end end
             end
         end)
-        if not ok then LOOP_ERROR, LOOP_ON, LOOP_RUNNING = tostring(err), false, false return true end
-        return false
+        if not ok then
+            LOOP_ERROR, LOOP_ON, LOOP_RUNNING = tostring(err), false, false
+            CancelDelayedAction(LOOP_HANDLE)
+        end
     end)
 end'''
 

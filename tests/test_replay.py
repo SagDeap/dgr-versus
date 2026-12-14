@@ -73,8 +73,8 @@ class RecordTest(harness.BoutTestCase):
         pressed = g.value('''(function()
             if not Actions.PlayTrick(1) then return false end
             QUICK_DONE, QUICK_BACK_SHOWN, QUICK_CLOSED = false, nil, false
-            LoopInGameThreadWithDelay(0, function()
-                if QUICK_DONE then return true end
+            QUICK_LOOP = LoopInGameThreadWithDelay(0, function()
+                if QUICK_DONE then CancelDelayedAction(QUICK_LOOP) return end
                 local m = FindFirstOf("BCS_MainGameSubsystem")
                 local open = FindFirstOf("BCS_ActorSelectionSubsystem"):IsSelectionEnabled()
                 if not open then QUICK_CLOSED = true return false end
@@ -82,7 +82,7 @@ class RecordTest(harness.BoutTestCase):
                 QUICK_BACK_SHOWN = m.TrickCancelButton:IsVisible()
                 m.GlassPlacementHandler:GetGlassCenter():Select(m.Player)
                 QUICK_DONE = true
-                return true
+                CancelDelayedAction(QUICK_LOOP)
             end)
             return true
         end)()''')
