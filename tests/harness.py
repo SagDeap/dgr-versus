@@ -35,8 +35,14 @@ MODULES = ROOT / 'mods' / 'DGRVersus' / 'Scripts' / 'versus'
 
 
 def load(game: Game, name: str) -> None:
-    """Load mods/DGRVersus/Scripts/versus/<name>.lua into the copy's bridge state as global <Name>."""
-    game.lua(f'{name.capitalize()} = dofile([[{MODULES / (name + ".lua")}]])')
+    """Load mods/DGRVersus/Scripts/versus/<name>.lua into the copy's bridge state as global <Name>, freshly read.
+    Through require, as the mod does: a module loaded later that requires this one gets this same instance, so load
+    dependencies first."""
+    scripts = MODULES.parent
+    game.lua(f'if not package.path:find([[{scripts}]], 1, true) then '
+             f'package.path = [[{scripts}\\?.lua;]] .. package.path end '
+             f'package.loaded["versus.{name}"] = nil '
+             f'{name.capitalize()} = require("versus.{name}")')
 
 
 def wait_for(game: Game, expr: str, expected: str, timeout: float) -> None:
@@ -58,6 +64,20 @@ def bench() -> tuple[Game, Game]:
 
 
 BUSTS = {'BustPlayer': 'bust_player', 'BustBartender': 'bust_bartender', 'BustBoth': 'bust_both'}
+
+
+def tick_until(games: list[Game], tick: str, done: str, timeout: float) -> None:
+    """Run the Lua `tick` in every game every 0.2 s until the Lua `done` is true in all of them."""
+    deadline = time.time() + timeout
+    while True:
+        for g in games:
+            g.lua(tick)
+        last = {g.persona: g.value(done) for g in games}
+        if all(v == 'true' for v in last.values()):
+            return
+        if time.time() > deadline:
+            raise AssertionError(f'{done} not true within {timeout:.0f} s: {last}')
+        time.sleep(0.2)
 
 
 def drive_until(game: Game, condition: str, timeout: float) -> bool:
