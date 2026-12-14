@@ -18,9 +18,9 @@ end'''
 
 
 def load_app(test, game) -> None:
-    for m in MODULES + ('overlay', 'app'):
+    for m in MODULES + ('overlay', 'shield', 'app'):
         harness.load(game, m)
-    test.addCleanup(game.lua, 'APP_LOOP_ON = false Match.End() Overlay.Hide()')
+    test.addCleanup(game.lua, 'APP_LOOP_ON = false Match.End() Overlay.Hide() Shield.Down()')
 
 
 class AppTest(unittest.TestCase):
@@ -58,11 +58,15 @@ class AppTest(unittest.TestCase):
                         self.guest.value('App.Text()'))
         self.assertTrue(self.host.value('App.Text()').startswith('You are the human - bout 1'),
                         self.host.value('App.Text()'))
+        # clicks on the goddess's copy reach nothing while the match runs
+        self.assertEqual(self.guest.value('Shield.IsUp()'), 'true')
+        self.assertEqual(self.host.value('Shield.IsUp()'), 'false')
         # F9 stops the match in both copies; F9 again puts it away
         self.host.lua('App.OnCancelKey()')
         for g in (self.host, self.guest):
             harness.wait_for(g, 'Match.Status().phase', 'stopped', 15)
             self.assertTrue(g.value('App.Text()').startswith('Match stopped: the human player left.'))
+            self.assertEqual(g.value('Shield.IsUp()'), 'false', g.persona)
             g.lua('App.OnCancelKey()')
             self.assertEqual(g.value('Link.State()'), 'idle')
         saves.assert_saves_unchanged(self.before)

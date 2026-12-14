@@ -8,7 +8,8 @@
 --   OnEnter()          while typing: look for the lobby with that code
 --   OnCancelKey()      F9: stop typing, close the lobby, leave the match, or put a finished match away
 --   OnGlassKey(slot)   J/K/L for the goddess's player on her turn: glass 1/2/3 = left/center/right -> true if taken
---   Tick()             the lobby until the match begins, then the match; the overlay text
+--   Tick()             the lobby until the match begins, then the match; the overlay text; the shield over the
+--                      goddess's copy while her match runs (versus/shield.lua)
 --   Text()             what the overlay shows now, or nil
 --   Status()           { screen = "idle" | "hosting" | "typing" | "joining" | "notfound" | "mismatch" | "lost" |
 --                      "match", code, typed }
@@ -16,6 +17,7 @@
 local Link = require("versus.link")
 local Match = require("versus.match")
 local Overlay = require("versus.overlay")
+local Shield = require("versus.shield")
 local Challenge = require("versus.challenge")
 
 local App = {}
@@ -114,8 +116,8 @@ local function MatchText()
             return string.format("You are the human - bout %d - lives: you %d, goddess %d", s.bout, s.lives.human,
                 s.lives.goddess)
         end
-        return string.format("You are the goddess - bout %d - lives: human %d, you %d - do not click the table",
-            s.bout, s.lives.human, s.lives.goddess)
+        return string.format("You are the goddess - bout %d - lives: human %d, you %d", s.bout, s.lives.human,
+            s.lives.goddess)
     elseif s.phase == "her_turn" then
         if host then return string.format("The goddess is choosing... (%d s)", s.seconds or 0) end
         return string.format("Your glass: J left, K center, L right (%d s)", s.seconds or 0)
@@ -153,6 +155,13 @@ function App.Text()
     return nil
 end
 
+-- The goddess's copy while her match runs: its clicks and the human's marks over the glasses are kept from her.
+local function Shielded()
+    if screen ~= "match" then return false end
+    local s = Match.Status()
+    return s.role == "guest" and s.phase ~= "stopped" and s.phase ~= "over"
+end
+
 function App.Tick()
     if screen == "hosting" or screen == "joining" then
         Link.Tick()
@@ -166,6 +175,7 @@ function App.Tick()
     elseif screen == "match" then
         Match.Tick()
     end
+    if Shielded() then Shield.Up() else Shield.Down() end
     Overlay.Tick()
     local text = App.Text()
     if text ~= shown or (text ~= nil and Overlay.Text() ~= text) then
