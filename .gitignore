@@ -19,3 +19,6 @@ native/**/build/
 
 __pycache__/
 *.pyc
+
+# Release archives (tools/package.ps1)
+dist/
