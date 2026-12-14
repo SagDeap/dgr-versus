@@ -9,7 +9,7 @@
 --                      "taken" (it was not free, so her AI chose), "missed" (she took another one);
 --                      "ai" until something is queued
 --
--- How (docs/findings/phase0.md, "Подмена стакана богини"): her turn's ability GA_Fam_SelectGlass waits 0.5 s, then
+-- How (docs/findings/phase0.md, "Steering the goddess's glass"): her turn's ability GA_Fam_SelectGlass waits 0.5 s, then
 -- adds every glass on the board without a SelectedBy to its Target Glasses, takes Array_Random of them and calls its
 -- Select(Glass). When the ability activates, the other free glasses get a stand-in owner (the player), so the queued
 -- glass is her only candidate; right after her Select the stand-ins are cleared. She picks it herself, on her own

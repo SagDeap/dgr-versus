@@ -1,10 +1,10 @@
 -- Actions: plays the human's side of a bout from code, through the functions the game's own input ends up in
--- (found by tracing a person's bout, see docs/findings/phase0.md, "Действия человека").
+-- (found by tracing a person's bout, see docs/findings/phase0.md, "Human actions").
 -- Loading this file has no side effects; it returns the module table. Game thread only.
 --
 --   State()               short name of the active GA_MainGameState_* ("SelectGlassPlayer", ...) or "none"
---   PlayDrinks()          PlayDrinkToBoard: play the drawn bottles (right hand, "Играть")
---   RerollDrinks()        PlayDrinkToBoard: swap them for coins (left hand, "Замена")
+--   PlayDrinks()          PlayDrinkToBoard: play the drawn bottles (right hand, "Play")
+--   RerollDrinks()        PlayDrinkToBoard: swap them for coins (left hand, "Swap")
 --   PlayTrick(id)         SelectTrickCard: press the hand card whose SkillItemID is id
 --   SkipTrick()           SelectTrickCard: no (more) tricks this turn (right hand)
 --   DiscardTrick(id)      DrawCard with a full hand: mark a hand card with that SkillItemID for discarding
@@ -12,7 +12,7 @@
 --   ConfirmDiscard()      DrawCard with a full hand: discard the marked cards once enough are marked
 --   SelectGlass(slot)     pick glass 1/2/3 = left/center/right from the player's seat; also a trick's glass target
 --   TrickTargetPending()  SelectTrickCard: a played trick waits for SelectGlass to give it its glass
---   CancelTrick()         SelectTrickCard: take that trick back instead ("Назад")
+--   CancelTrick()         SelectTrickCard: take that trick back instead ("Back")
 --   RuleAccept()          SuggestChangeRules: accept the goddess's rule (right hand)
 --   RuleChange()          SuggestChangeRules: pay to refuse it (left hand)
 --   Advance()             not a decision: fast-forwards dialogue scripts, confirms tutorials, skips trick movies
@@ -151,7 +151,7 @@ function Actions.PlayTrick(skillItemId)
     return false
 end
 
--- DrawCard with a full hand: the hand widget waits for cards to discard ("Превышен лимит руки").
+-- DrawCard with a full hand: the hand widget waits for cards to discard ("hand limit exceeded").
 local function DiscardHand()
     if Actions.State() ~= "DrawCard" then return nil end
     local hand = Shown(HAND)
@@ -216,7 +216,7 @@ function Actions.GlassPickable()
     return Actions.State() == "SelectGlassPlayer" and SelectionOpen()
 end
 
--- A played trick waits for its glass: its "Назад" button shows. (Glasses can be selectable in SelectTrickCard before
+-- A played trick waits for its glass: its "Back" button shows. (Glasses can be selectable in SelectTrickCard before
 -- any trick is pressed too, and a glass selected then is marked as the player's without counting for anything.)
 function Actions.TrickTargetPending()
     local m = Main()
@@ -270,7 +270,7 @@ function Actions.Advance()
         end)
     end
     for _, skip in ipairs(FindAllOf("BCS_SkipButton") or {}) do
-        -- a played trick's "Назад" is a skip button too: clicking it would take the trick back
+        -- a played trick's "Back" is a skip button too: clicking it would take the trick back
         if Valid(skip) and skip:IsVisible() and skip:GetClass():GetFName():ToString() ~= TRICK_CANCEL then
             if Once(skip:GetFullName(), function() skip:HandleButtonClicked() end) then done = done + 1 end
         end

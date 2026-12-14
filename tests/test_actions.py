@@ -59,7 +59,7 @@ class ActionsTest(harness.BoutTestCase):
         before = int(g.value(hand))
         trick = g.value('Actions.UsableTricks()[1]')
         self.assertEqual(g.value(f'Actions.PlayTrick({trick})'), 'true')
-        # a trick with a glass target waits for it (with a "Назад" button); the target is picked like a glass
+        # a trick with a glass target waits for it (with a "Back" button); the target is picked like a glass
         deadline = time.time() + 15
         while int(g.value(hand)) != before - 1:
             if time.time() > deadline:
@@ -69,7 +69,7 @@ class ActionsTest(harness.BoutTestCase):
 
     def test_advance_leaves_a_played_trick_alone(self):
         g = self.guest
-        # a played trick's "Назад" button is a skip button too (BCS_SkipButton); clicking it takes the trick back
+        # a played trick's "Back" button is a skip button too (BCS_SkipButton); clicking it takes the trick back
         progress = 'FindFirstOf("BCS_PlayerProgressSubsystem")'
         trick1 = 'StaticFindObject("/Game/Bacchus/Gameplay/MainGame/SkillItem/DA_SkillItemV2_0001.DA_SkillItemV2_0001")'
         g.lua(f'{progress}:AddCurrentSkillItemAllowOverLimit({trick1})')

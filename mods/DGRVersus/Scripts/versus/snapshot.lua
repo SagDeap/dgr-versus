@@ -6,7 +6,7 @@
 --   Apply(s)        set this copy's run to it; true, or false and the first key it could not set
 --   Diff(a, b)      "" when equal, else "key: a vs b; ..."
 --
--- Which keys (docs/findings/random-points.md, "Стартовый снимок"): two accounts differ in the progress a run is
+-- Which keys (docs/findings/random-points.md, "The start snapshot"): two accounts differ in the progress a run is
 -- built from (level and round, coins, hand limit, souls, unlocked drinks and tricks, trick ranks, the starting
 -- hand), in the acquired souls and key items whose bonuses the run reads all along (hand limit, free rule changes,
 -- alcohol max) and in what the start derived from it (the drink options, both drinkers' alcohol). Progress values

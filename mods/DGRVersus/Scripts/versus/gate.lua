@@ -7,7 +7,7 @@
 --   Release(reason)           end that hold; the match runs again once no reason holds it
 --   IsHeld()                  some reason holds the match
 --
--- How (docs/findings/phase0.md, "Шлюз"): the world is paused (SetGamePaused), which stops ability tasks,
+-- How (docs/findings/phase0.md, "The gate"): the world is paused (SetGamePaused), which stops ability tasks,
 -- timers and actor ticks while the UE4SS game-thread loop keeps running. Media players ignore the pause,
 -- and a movie reaching its end would move abilities on, so the gate also stops every playing one and
 -- restarts it at its own rate on release. While held, a loop puts both back every tick, should the game

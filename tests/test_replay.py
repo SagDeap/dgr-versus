@@ -27,7 +27,7 @@ def until_true(game, expr: str, timeout: float, what: str) -> None:
 
 def first_turn(test, g) -> None:
     """The player's first turn with every kind of action but rules and discards: reroll, play, trick 1 taken back
-    ("Назад"), trick 1 again on glass 2, no more tricks, glass 1."""
+    ("Back"), trick 1 again on glass 2, no more tricks, glass 1."""
     test.assertTrue(harness.drive_until(g, 'Actions.DrinksOffered()', 120))
     test.assertEqual(g.value('Actions.RerollDrinks()'), 'true')
     until_true(g, 'Actions.PlayDrinks()', 20, 'play the new bottles')
@@ -58,7 +58,7 @@ class RecordTest(harness.BoutTestCase):
         self.assertEqual(g.lua(TAKE).splitlines(), FIRST_TURN)
 
     def test_record_takes_a_target_clicked_before_back_shows(self):
-        # the trick's glass can be clicked about 130 ms before its "Назад" shows; a quick player did (user's run)
+        # the trick's glass can be clicked about 130 ms before its "Back" shows; a quick player did (user's run)
         g = self.guest
         harness.load(g, 'record')
         g.lua(GIVE_TRICK_1)
@@ -88,7 +88,7 @@ class RecordTest(harness.BoutTestCase):
         end)()''')
         self.assertEqual(pressed, 'true')
         until_true(g, 'QUICK_DONE', 30, 'click the glass once it takes a click')
-        self.assertEqual(g.value('QUICK_BACK_SHOWN'), 'false', 'the click came after "Назад" showed')
+        self.assertEqual(g.value('QUICK_BACK_SHOWN'), 'false', 'the click came after "Back" showed')
         time.sleep(3)
         # the game took that click as the trick's target: the trick does not wait for one
         self.assertEqual(g.value('Actions.TrickTargetPending()'), 'false')

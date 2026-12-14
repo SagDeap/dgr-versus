@@ -12,9 +12,9 @@
 -- early, during an animation) must not reach the guest, or its replay would wait forever for a second chance. So:
 -- the bottle state's Accept / Reroll, the rule state's Accept and PayFamRuleChangeCost, the trick state's
 -- OnSelected_Card (it runs only for a trick the game accepts), OnTrickUseCanceled (the trick taken back with
--- "Назад") and its end ("skip": no more tricks this turn, also when the hand had none to offer), BCS_Glass:Select by the player (a trick's target in SelectTrickCard, the turn's
+-- "Back") and its end ("skip": no more tricks this turn, also when the hand had none to offer), BCS_Glass:Select by the player (a trick's target in SelectTrickCard, the turn's
 -- glass in SelectGlassPlayer; the slot is read in the pre-callback, before the glass leaves the board; a trick's
--- glass takes a click about 130 ms before its "Назад" shows, so any glass the player selects after a trick and before
+-- glass takes a click about 130 ms before its "Back" shows, so any glass the player selects after a trick and before
 -- its target, "cancel" or "skip" is that trick's target) and the
 -- hand's discard toggle and accepted confirm. Blueprint classes load on first use, so a hook that cannot be set yet
 -- is set when the class's first object appears. Calls made by Actions count too.

@@ -1,36 +1,36 @@
-# DGR Versus — Фаза 0: стенд и спайки. План реализации
+# DGR Versus, phase 0: test bench and spikes. Implementation plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Собрать стенд из двух копий игры на одном ПК и снять главные риски дизайна (раздел 9 спеки), получив проверенные кирпичи для следующих фаз: адресный мост, страховку сохранений, запуск бесконечного режима, программные действия, шлюз, навязывание случайности, корректную подмену стакана и сетевой C++-мод со Steam P2P.
+**Goal:** Build a bench of two game copies on one PC and clear the design's main risks (section 9 of the spec), ending with tested building blocks for the next phases: an addressed bridge, a save safety net, starting endless mode, actions by code, the gate, forcing chance, a correct-looking glass swap and a C++ network mod with Steam P2P.
 
-**Architecture:** Две копии игры (обычная — аккаунт `<host>`; вторая — в Sandboxie Plus, аккаунт №2) управляются через мод-мост `DGRBridge`: каждая слушает свою папку `bridge/<instance>/`. Тесты — Python `unittest`, они шлют Lua-код в нужную копию и проверяют ответ. Игровые кирпичи — Lua-модули `mods/DGRVersus/Scripts/versus/*.lua` без побочных эффектов при загрузке (тесты подгружают их через `dofile`). Сетевой слой — C++-мод UE4SS `DGRNet`. Фаза 0 не собирает PvP целиком — это фазы 1–3, их план пишется по итогам этой фазы (задача 10).
+**Architecture:** Two game copies (the normal one on the `<host>` account, the second in Sandboxie Plus on account 2) are driven through the `DGRBridge` bridge mod: each one listens to its own folder `bridge/<instance>/`. Tests are Python `unittest`; they send Lua code to the right copy and check the answer. The game building blocks are Lua modules `mods/DGRVersus/Scripts/versus/*.lua` with no side effects on load (tests load them with `dofile`). The network layer is the UE4SS C++ mod `DGRNet`. Phase 0 does not build the whole PvP; that is phases 1 to 3, whose plan is written from this phase's results (task 10).
 
-**Tech Stack:** UE4SS v4.0.0-40-g69732ea2 (Lua 5.4), Python 3.14 (только stdlib: `unittest`, `hashlib`, `json`), RE-UE4SS C++ @ `69732ea2`, Visual Studio Build Tools 2026, Steamworks flat API v164 (`steam_api64.dll` игры), Sandboxie Plus 1.19.1.
+**Tech Stack:** UE4SS v4.0.0-40-g69732ea2 (Lua 5.4), Python 3.14 (stdlib only: `unittest`, `hashlib`, `json`), RE-UE4SS C++ @ `69732ea2`, Visual Studio Build Tools 2026, the Steamworks flat API v164 (the game's `steam_api64.dll`), Sandboxie Plus 1.19.1.
 
 **Spec:** `docs/specs/2026-12-12-dgr-versus-design.md`
 
 ## Global Constraints
 
-- Игра 1.0.1.3088, Steam buildid 27263398, UE 5.8.4. UE4SS v4.0.0-40-g69732ea2; C++ собирается из коммита `69732ea2`.
-- Lua — только в игровом потоке: `LoopInGameThreadWithDelay`, `ExecuteInGameThreadWithDelay`, `RegisterKeyBind`. Запрещены `LoopAsync`, `ExecuteAsync`, `ExecuteWithDelay`, `RegisterKeyBindAsync`. C++ передаёт данные в Lua только через очередь, которую Lua забирает в игровом потоке.
-- Хуки Blueprint-функций срабатывают после тела функции; менять BP-аргументы в хуке бесполезно.
-- Всё адресуется стабильными ID (`DrinkID`, ID навыков/карт, номер слота стакана 1/2/3 слева направо со стороны игрока), не названиями.
-- Сохранения: хост — `C:\Users\<user>\AppData\LocalLow\AllianceArts\PUKEY_GODDESS_SHOT_TRICK\` (`GameData.sav`, `SystemData.sav`); песочница — `C:\Sandbox\<user>\DefaultBox\user\current\AppData\LocalLow\AllianceArts\PUKEY_GODDESS_SHOT_TRICK\` (+ `ChallengeData.sav`). Steam Cloud выгружает их — испорченный файл уйдёт в облако.
-- Любой опыт, который может довести бой до конца, идёт **в копии из песочницы** (аккаунт №2), начинается с резервной копии и заканчивается проверкой, что хеши сохранений не изменились. На копии хоста — только при уже доказанной блокировке сохранений.
-- Исходники модов — в `mods/`, установка — `tools/deploy_mods.ps1` (горячая перезагрузка включена). Lua-модули PvP возвращают таблицу и ничего не регистрируют при загрузке; хуки ставит явный `Install()`.
+- Game 1.0.1.3088, Steam buildid 27263398, UE 5.8.4. UE4SS v4.0.0-40-g69732ea2; the C++ is built from commit `69732ea2`.
+- Lua only on the game thread: `LoopInGameThreadWithDelay`, `ExecuteInGameThreadWithDelay`, `RegisterKeyBind`. Forbidden: `LoopAsync`, `ExecuteAsync`, `ExecuteWithDelay`, `RegisterKeyBindAsync`. C++ hands data to Lua only through a queue that Lua drains on the game thread.
+- Blueprint function hooks fire after the function body; changing BP arguments in a hook does nothing.
+- Everything is addressed by stable IDs (`DrinkID`, skill and card IDs, glass slot 1/2/3 from left to right as the player sees it), not by names.
+- Saves: host in `%USERPROFILE%\AppData\LocalLow\AllianceArts\PUKEY_GODDESS_SHOT_TRICK\` (`GameData.sav`, `SystemData.sav`); sandbox in `C:\Sandbox\<user>\DefaultBox\user\current\AppData\LocalLow\AllianceArts\PUKEY_GODDESS_SHOT_TRICK\` (plus `ChallengeData.sav`). Steam Cloud uploads them, so a damaged file goes to the cloud.
+- Any experiment that may play a bout to its end runs **in the sandboxed copy** (account 2), starts with a backup and ends with a check that the save hashes did not change. On the host copy only once the save block is proven.
+- Mod sources are in `mods/`, installed by `tools/deploy_mods.ps1` (hot reload on). PvP Lua modules return a table and register nothing on load; hooks are set by an explicit `Install()`.
 
 ## Review Focus
 
-1. Команда, адресованная одной копии, выполняется другой (общий мост) → тест `test_globals_are_isolated` в задаче 1.
-2. Опыт тихо меняет настоящее сохранение (кампания/бесконечный режим) → `assert_saves_unchanged` из задачи 2 в каждом тесте, где идёт бой (задачи 3–7).
-3. Шлюз так и не отпускается (данные не пришли) → игра зависает навсегда → `test_hold_times_out` в задаче 5.
-4. В моды возвращаются фоновые Lua-API, уже ронявшие игру → `test_no_async_lua_apis` в задаче 1.
-5. Имя профиля Steam с пробелами/кириллицей ломает путь папки моста → `test_instance_dir_is_ascii` в задаче 1.
+1. A command addressed to one copy runs in the other (a shared bridge) → test `test_globals_are_isolated` in task 1.
+2. An experiment quietly changes a real save (campaign or endless mode) → `assert_saves_unchanged` from task 2 in every test that plays a bout (tasks 3 to 7).
+3. The gate is never released (the data never arrives) and the game hangs forever → `test_hold_times_out` in task 5.
+4. Background Lua APIs that already crashed the game come back into the mods → `test_no_async_lua_apis` in task 1.
+5. A Steam profile name with spaces or Cyrillic breaks the bridge folder path → `test_instance_dir_is_ascii` in task 1.
 
 ---
 
-### Task 1: Адресный мост для двух копий
+### Task 1: An addressed bridge for two copies
 
 **Files:**
 - Modify: `mods/DGRBridge/Scripts/main.lua`
@@ -38,163 +38,163 @@
 - Create: `tests/harness.py`, `tests/bench.json`, `tests/test_bench.py`, `tests/test_lua_rules.py`, `.gitignore`
 
 **Interfaces:**
-- Produces (Lua, глобально в состоянии моста): `DGR_InstanceDir(persona: string) -> string` — `[A-Za-z0-9_-]` (прочие символы → `_`) + `-` + FNV-1a-32 от UTF-8 байтов имени, 8 hex. Мост привязывается, когда `FindFirstOf("PlayerState")` валиден; папка `bridge/<DGR_InstanceDir(persona)>/` с `in.lua`, `out.txt` и `alive.json` (`{"persona": "<как есть>", "dir": "<папка>", "t": <os.time()>}`, обновляется раз в 2 с).
-- Produces (Python `tools/bridge.py`): `send(code: str, instance: str, timeout: float = 15.0) -> str` (instance — имя профиля как есть); `instances(max_age_s: float = 10.0) -> dict[str, pathlib.Path]`. CLI: `python tools/bridge.py --list`, `python tools/bridge.py --to <persona> "<lua>"`, `-f file.lua`.
-- Produces (`tests/harness.py`): `class Game(persona: str)` с `lua(code: str, timeout: float = 15.0) -> str` и `value(expr: str) -> str` (обёртка `out(tostring(<expr>))`, возвращает строку без хвоста `--done--`); `bench() -> tuple[Game, Game]` — (хост, гость) по `tests/bench.json` = `{"host": "<host>", "guest": "<имя профиля аккаунта №2>"}`.
+- Produces (Lua, global in the bridge's state): `DGR_InstanceDir(persona: string) -> string`: `[A-Za-z0-9_-]` (other characters become `_`) plus `-` plus FNV-1a-32 of the name's UTF-8 bytes, 8 hex digits. The bridge binds once `FindFirstOf("PlayerState")` is valid; the folder `bridge/<DGR_InstanceDir(persona)>/` holds `in.lua`, `out.txt` and `alive.json` (`{"persona": "<as is>", "dir": "<folder>", "t": <os.time()>}`, refreshed every 2 s).
+- Produces (Python `tools/bridge.py`): `send(code: str, instance: str, timeout: float = 15.0) -> str` (instance is the profile name as is); `instances(max_age_s: float = 10.0) -> dict[str, pathlib.Path]`. CLI: `python tools/bridge.py --list`, `python tools/bridge.py --to <persona> "<lua>"`, `-f file.lua`.
+- Produces (`tests/harness.py`): `class Game(persona: str)` with `lua(code: str, timeout: float = 15.0) -> str` and `value(expr: str) -> str` (wraps `out(tostring(<expr>))` and returns the string without the trailing `--done--`); `bench() -> tuple[Game, Game]`: (host, guest) from `tests/bench.json` = `{"host": "<host>", "guest": "<account 2's profile name>"}`.
 
-- [ ] **Step 1: Открыть песочнице прямой доступ к папке проекта.** Выполнить `"C:\Program Files\Sandboxie-Plus\SbieIni.exe" set DefaultBox OpenFilePath "C:\Users\<user>\Documents\multi_fix"` и `"C:\Program Files\Sandboxie-Plus\Start.exe" /reload`. Если отказано в доступе — попросить пользователя добавить путь в настройках `DefaultBox` (Доступ к ресурсам → Файлы → Открытый доступ) и перезапустить копию в песочнице. Проверка: после перезапуска в `C:\Sandbox\<user>\DefaultBox\drive\C\Users\<user>\Documents\multi_fix\` не появляется новых файлов, а файлы копии из песочницы видны по обычному пути.
-- [ ] **Step 2: Написать падающие тесты** в `tests/test_bench.py`:
+- [ ] **Step 1: Give the sandbox direct access to the project folder.** Run `"C:\Program Files\Sandboxie-Plus\SbieIni.exe" set DefaultBox OpenFilePath "<project folder>"` and `"C:\Program Files\Sandboxie-Plus\Start.exe" /reload`. If access is denied, ask the user to add the path in the `DefaultBox` settings (Resource Access → Files → Open Access) and restart the sandboxed copy. Check: after the restart no new files appear under `C:\Sandbox\<user>\DefaultBox\drive\C\...\<project folder>\`, and the sandboxed copy's files are visible at the normal path.
+- [ ] **Step 2: Write the failing tests** in `tests/test_bench.py`:
   - `test_both_instances_alive`: `set(bridge.instances()) >= {bench_host, bench_guest}`.
-  - `test_each_instance_reports_own_persona`: `host.value('FindFirstOf("PlayerState"):GetPlayerName():ToString()') == "<host>"`, у гостя — его имя из `bench.json`.
-  - `test_globals_are_isolated`: `host.lua('DGR_T = "h"')`, `guest.lua('DGR_T = "g"')`, затем `host.value("DGR_T") == "h"` и `guest.value("DGR_T") == "g"`.
-  - `test_instance_dir_is_ascii`: `re.fullmatch(r"[A-Za-z0-9_-]+-[0-9a-f]{8}", host.value('DGR_InstanceDir("Сере на")'))` и `host.value('DGR_InstanceDir("Сере на")') != host.value('DGR_InstanceDir("Сере_на")')`.
-  И в `tests/test_lua_rules.py`: `test_no_async_lua_apis` — по всем `mods/**/*.lua`, без строк-комментариев (`^\s*--`), нет совпадений `\b(LoopAsync|ExecuteAsync|ExecuteWithDelay|RegisterKeyBindAsync)\s*\(`.
-- [ ] **Step 3: Запустить** `python -m unittest tests.test_bench tests.test_lua_rules -v` (обе копии запущены). Ожидается: `test_bench` падает (нет `instances`/`alive.json`), `test_no_async_lua_apis` проходит.
-- [ ] **Step 4: Реализовать привязку моста к копии** в `mods/DGRBridge/Scripts/main.lua` по Interfaces; опрос и `alive.json` — в одном `LoopInGameThreadWithDelay(250, …)`.
-- [ ] **Step 5: Реализовать `send/instances`, CLI и `tests/harness.py`.** `send` ищет папку через `instances()`; при отсутствии копии — `TimeoutError` с именем копии.
-- [ ] **Step 6: Установить и заполнить стенд:** `powershell -File tools/deploy_mods.ps1`; `python tools/bridge.py --list` → вписать имя гостя в `tests/bench.json`.
-- [ ] **Step 7: Запустить** тесты из шага 3. Ожидается: все PASS.
-- [ ] **Step 8: Commit** — `.gitignore` исключает `backups/ bridge/ logs/ dumps/ tools/UE4SS/ tools/FModel/ tools/_downloads/ tools/_backup/ native/third_party/ native/**/build/`. `git add mods/DGRBridge tools/bridge.py tests .gitignore && git commit -m "bench: per-instance bridge for two game copies"`
+  - `test_each_instance_reports_own_persona`: `host.value('FindFirstOf("PlayerState"):GetPlayerName():ToString()') == "<host>"`, and the guest gives its name from `bench.json`.
+  - `test_globals_are_isolated`: `host.lua('DGR_T = "h"')`, `guest.lua('DGR_T = "g"')`, then `host.value("DGR_T") == "h"` and `guest.value("DGR_T") == "g"`.
+  - `test_instance_dir_is_ascii`: `re.fullmatch(r"[A-Za-z0-9_-]+-[0-9a-f]{8}", host.value('DGR_InstanceDir("Сере на")'))` and `host.value('DGR_InstanceDir("Сере на")') != host.value('DGR_InstanceDir("Сере_на")')`.
+  And in `tests/test_lua_rules.py`: `test_no_async_lua_apis`: across all `mods/**/*.lua`, skipping comment lines (`^\s*--`), no match for `\b(LoopAsync|ExecuteAsync|ExecuteWithDelay|RegisterKeyBindAsync)\s*\(`.
+- [ ] **Step 3: Run** `python -m unittest tests.test_bench tests.test_lua_rules -v` (both copies running). Expected: `test_bench` fails (no `instances`/`alive.json`), `test_no_async_lua_apis` passes.
+- [ ] **Step 4: Bind the bridge to its copy** in `mods/DGRBridge/Scripts/main.lua` as in Interfaces; polling and `alive.json` in one `LoopInGameThreadWithDelay(250, ...)`.
+- [ ] **Step 5: Implement `send/instances`, the CLI and `tests/harness.py`.** `send` finds the folder through `instances()`; if the copy is missing, it raises `TimeoutError` with the copy's name.
+- [ ] **Step 6: Install and fill in the bench:** `powershell -File tools/deploy_mods.ps1`; `python tools/bridge.py --list`, then write the guest's name into `tests/bench.json`.
+- [ ] **Step 7: Run** the tests from step 3. Expected: all PASS.
+- [ ] **Step 8: Commit.** `.gitignore` excludes `backups/ bridge/ logs/ dumps/ tools/UE4SS/ tools/FModel/ tools/_downloads/ tools/_backup/ native/third_party/ native/**/build/`. `git add mods/DGRBridge tools/bridge.py tests .gitignore && git commit -m "bench: per-instance bridge for two game copies"`
 
-### Task 2: Страховка сохранений
+### Task 2: A save safety net
 
 **Files:**
 - Create: `tools/saves.py`, `tests/test_saves.py`
 
 **Interfaces:**
-- Produces: `SAVE_DIRS: dict[str, pathlib.Path]` (`"host"`, `"sandbox"` — пути из Global Constraints); `snapshot() -> dict[str, str]` (ключ `"<host|sandbox>/<файл>"` → sha256); `backup(label: str) -> pathlib.Path` (копия в `backups/<YYYYmmdd-HHMMSS>-<label>/<host|sandbox>/`); `restore(backup_dir: pathlib.Path) -> None` — отказывается (`RuntimeError`), если запущен процесс `PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping`; `assert_saves_unchanged(before: dict[str, str]) -> None` (`AssertionError` со списком изменённых/новых/удалённых файлов). CLI: `python tools/saves.py backup <label> | snapshot | restore <dir>`.
+- Produces: `SAVE_DIRS: dict[str, pathlib.Path]` (`"host"`, `"sandbox"`, the paths from Global Constraints); `snapshot() -> dict[str, str]` (key `"<host|sandbox>/<file>"` → sha256); `backup(label: str) -> pathlib.Path` (a copy in `backups/<YYYYmmdd-HHMMSS>-<label>/<host|sandbox>/`); `restore(backup_dir: pathlib.Path) -> None`, which refuses (`RuntimeError`) while a `PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping` process runs; `assert_saves_unchanged(before: dict[str, str]) -> None` (`AssertionError` listing the changed, new and deleted files). CLI: `python tools/saves.py backup <label> | snapshot | restore <dir>`.
 
-- [ ] **Step 1: Падающие тесты:** `test_snapshot_covers_known_files` — в `snapshot()` есть `host/GameData.sav`, `host/SystemData.sav`, `sandbox/ChallengeData.sav`; `test_backup_roundtrip` — хеши файлов в папке `backup("t")` совпадают со `snapshot()`; `test_restore_refuses_while_game_running` — при запущенной игре `restore(...)` бросает `RuntimeError`; `test_assert_detects_new_file` — создать временный файл в папке песочницы, `assert_saves_unchanged(before)` бросает `AssertionError` с его именем (файл удалить в `finally`).
-- [ ] **Step 2: Запустить** `python -m unittest tests.test_saves -v` → FAIL (нет модуля).
-- [ ] **Step 3: Реализовать `tools/saves.py`** по Interfaces (`shutil.copy2`, `hashlib.sha256`, проверка процесса через `tasklist /FI`).
-- [ ] **Step 4: Запустить** тесты → PASS.
-- [ ] **Step 5: Сделать первую резервную копию:** `python tools/saves.py backup phase0-start`; путь записать в `docs/findings/phase0.md` (создать файл с заголовками разделов задач 3–9).
-- [ ] **Step 6: Commit** — `git add tools/saves.py tests/test_saves.py docs/findings/phase0.md && git commit -m "bench: save snapshot/backup safety net"`
+- [ ] **Step 1: Failing tests:** `test_snapshot_covers_known_files`: `snapshot()` has `host/GameData.sav`, `host/SystemData.sav`, `sandbox/ChallengeData.sav`; `test_backup_roundtrip`: the hashes of the files in `backup("t")` match `snapshot()`; `test_restore_refuses_while_game_running`: with the game running, `restore(...)` raises `RuntimeError`; `test_assert_detects_new_file`: create a temporary file in the sandbox's folder, and `assert_saves_unchanged(before)` raises `AssertionError` naming it (delete the file in `finally`).
+- [ ] **Step 2: Run** `python -m unittest tests.test_saves -v` → FAIL (no module).
+- [ ] **Step 3: Implement `tools/saves.py`** as in Interfaces (`shutil.copy2`, `hashlib.sha256`, the process check through `tasklist /FI`).
+- [ ] **Step 4: Run** the tests → PASS.
+- [ ] **Step 5: Make the first backup:** `python tools/saves.py backup phase0-start`; write its path into `docs/findings/phase0.md` (create the file with section headings for tasks 3 to 9).
+- [ ] **Step 6: Commit:** `git add tools/saves.py tests/test_saves.py docs/findings/phase0.md && git commit -m "bench: save snapshot/backup safety net"`
 
-### Task 3: Бесконечный режим из мода и блокировка сохранений (спайк 4)
+### Task 3: Endless mode from the mod and the save block (spike 4)
 
 **Files:**
 - Create: `mods/DGRVersus/Scripts/versus/saves.lua`, `mods/DGRVersus/Scripts/versus/challenge.lua`, `tools/watch_saves.py`, `tests/test_challenge.py`
-- Modify: `docs/findings/phase0.md` (раздел «Сохранения и бесконечный режим»)
+- Modify: `docs/findings/phase0.md` (section "Saves and endless mode")
 
 **Interfaces:**
 - Consumes: `harness.bench()`, `saves.snapshot()/assert_saves_unchanged()`.
-- Produces (Lua): `Saves.Install()`, `Saves.Block(on: boolean)`, `Saves.IsBlocked() -> boolean`, `Saves.Intercepted() -> integer` (сколько попыток записи заблокировано); `Challenge.StartNew() -> boolean` (с титульного экрана, даже при `IsChallengeUnlocked() == false`), `Challenge.InMode() -> boolean`, `Challenge.ToTitle() -> boolean`.
+- Produces (Lua): `Saves.Install()`, `Saves.Block(on: boolean)`, `Saves.IsBlocked() -> boolean`, `Saves.Intercepted() -> integer` (how many write attempts were blocked); `Challenge.StartNew() -> boolean` (from the title screen, even when `IsChallengeUnlocked() == false`), `Challenge.InMode() -> boolean`, `Challenge.ToTitle() -> boolean`.
 
-- [ ] **Step 1: Найти все пути записи.** `tools/watch_saves.py` печатает время и имя каждого изменения в обеих папках сохранений (опрос раз в 200 мс). В копии-госте при ручном бое пользователя (или через задачу 4 позже) — хуки-счётчики на `/Script/Bacchus.BCS_PlayerProgressSubsystem:AsyncSaveData`, `/Script/Engine.GameplayStatics:SaveGameToSlot`, `/Script/Engine.GameplayStatics:AsyncSaveGameToSlot`. Записать в findings: какая запись файла сопровождается каким хуком. Если файл меняется без единого сработавшего хука — блокировка делается на уровне файлов (атрибут «только чтение» на файлы слота на время PvP + проверка, что игра не падает и не теряет данные) либо C++-перехватом в `DGRNet` (задача 8); выбор записать.
-- [ ] **Step 2: Падающие тесты** (предусловие: гость на титульном экране): `test_blocked_challenge_start_leaves_saves_untouched` — `before = snapshot()`; в госте `Saves.Install(); Saves.Block(true); Challenge.StartNew()`; ждать `Challenge.InMode() == true` (≤ 30 с), выждать 30 с, `Challenge.ToTitle()`; `assert_saves_unchanged(before)`. `test_challenge_starts_when_locked` — в госте (сохранения заблокированы) убрать в памяти концовку №10 из `SaveData.AchievedEndingIDs` у `UBCS_PlayerProgressSubsystem`, проверить `IsChallengeUnlocked() == false`, затем `Challenge.StartNew()` всё равно переводит в режим (`InMode() == true`); в `finally` вернуть концовку в массив и `Challenge.ToTitle()`; `assert_saves_unchanged(before)`.
-- [ ] **Step 3: Запустить** `python -m unittest tests.test_challenge -v` → FAIL.
-- [ ] **Step 4: Реализовать `saves.lua` и `challenge.lua`** способом, выбранным в шаге 1; старт — через `UBCS_PlayerProgressSubsystem::PrepareChallengeNewGameFromTitle` / `StartChallengeFromTitle` (последовательность уточнить трассировкой нажатия кнопки бесконечного режима в меню).
-- [ ] **Step 5: Запустить** → PASS. Дописать findings (как стартует, что пишет, чем блокируется).
-- [ ] **Step 6: Commit** — `git commit -m "spike: start challenge from mod with saves blocked"`
+- [ ] **Step 1: Find every write path.** `tools/watch_saves.py` prints the time and name of every change in both save folders (polled every 200 ms). In the guest copy, during a bout the user plays by hand (or later through task 4), counter hooks on `/Script/Bacchus.BCS_PlayerProgressSubsystem:AsyncSaveData`, `/Script/Engine.GameplayStatics:SaveGameToSlot`, `/Script/Engine.GameplayStatics:AsyncSaveGameToSlot`. Write in the findings which hook comes with which file write. If a file changes without a single hook firing, the block is done at the file level (a read-only attribute on the slot's files during PvP, plus a check that the game neither crashes nor loses data) or by a C++ intercept in `DGRNet` (task 8); record the choice.
+- [ ] **Step 2: Failing tests** (precondition: the guest is at the title screen): `test_blocked_challenge_start_leaves_saves_untouched`: `before = snapshot()`; in the guest `Saves.Install(); Saves.Block(true); Challenge.StartNew()`; wait for `Challenge.InMode() == true` (≤ 30 s), wait 30 s, `Challenge.ToTitle()`; `assert_saves_unchanged(before)`. `test_challenge_starts_when_locked`: in the guest (saves blocked) remove ending 10 from `SaveData.AchievedEndingIDs` of `UBCS_PlayerProgressSubsystem` in memory, check `IsChallengeUnlocked() == false`, then `Challenge.StartNew()` still enters the mode (`InMode() == true`); in `finally` put the ending back into the array and `Challenge.ToTitle()`; `assert_saves_unchanged(before)`.
+- [ ] **Step 3: Run** `python -m unittest tests.test_challenge -v` → FAIL.
+- [ ] **Step 4: Implement `saves.lua` and `challenge.lua`** the way chosen in step 1; the start goes through `UBCS_PlayerProgressSubsystem::PrepareChallengeNewGameFromTitle` / `StartChallengeFromTitle` (the exact sequence comes from tracing a press of the endless mode button in the menu).
+- [ ] **Step 5: Run** → PASS. Add to the findings how it starts, what it writes and what blocks it.
+- [ ] **Step 6: Commit:** `git commit -m "spike: start challenge from mod with saves blocked"`
 
-### Task 4: Программные действия человека (спайк 3)
+### Task 4: The human's actions by code (spike 3)
 
 **Files:**
 - Create: `mods/DGRVersus/Scripts/versus/actions.lua`, `tests/test_actions.py`
-- Modify: `docs/findings/phase0.md` (раздел «Действия человека»)
+- Modify: `docs/findings/phase0.md` (section "Human actions")
 
 **Interfaces:**
-- Consumes: `Saves`, `Challenge` (задача 3).
-- Produces (Lua): `Actions.State() -> string` (короткое имя активного `GA_MainGameState_*`, например `"SelectGlassPlayer"`, или `"none"`); `Actions.ChooseDeck(index: integer) -> boolean`; `Actions.SkipTrick() -> boolean`; `Actions.PlayTrick(skillItemId: integer) -> boolean`; `Actions.SelectGlass(slot: integer) -> boolean`; `Actions.RuleAccept() -> boolean`; `Actions.RuleChange() -> boolean`; `Actions.ChooseReward(index: integer) -> boolean`; `Actions.AutoBout(maxTurns: integer) -> string` — играет бой простейшей политикой (первая колода, без трюков, стакан слота 1 или первый свободный, принять правило, первая награда), возвращает `"bust_player" | "bust_bartender" | "bust_both" | "timeout"`.
+- Consumes: `Saves`, `Challenge` (task 3).
+- Produces (Lua): `Actions.State() -> string` (the short name of the active `GA_MainGameState_*`, for example `"SelectGlassPlayer"`, or `"none"`); `Actions.ChooseDeck(index: integer) -> boolean`; `Actions.SkipTrick() -> boolean`; `Actions.PlayTrick(skillItemId: integer) -> boolean`; `Actions.SelectGlass(slot: integer) -> boolean`; `Actions.RuleAccept() -> boolean`; `Actions.RuleChange() -> boolean`; `Actions.ChooseReward(index: integer) -> boolean`; `Actions.AutoBout(maxTurns: integer) -> string`, which plays a bout with the simplest policy (the first deck, no tricks, the slot 1 glass or the first free one, accept the rule, the first reward) and returns `"bust_player" | "bust_bartender" | "bust_both" | "timeout"`.
 
-- [ ] **Step 1: Найти, как игра принимает каждое действие.** Для каждого состояния с вводом (`PlayDrinkToBoard`, `SelectTrickCard`, `SelectGlassPlayer`, `SuggestChangeRules`, `ChoiseSkillItem`) — трассировкой в игровом потоке (окно по созданию состояния, ≤ 3 записи на функцию, хуки снимаются после) записать цепочку вызовов при ручном вводе; найти функцию, вызов которой из Lua даёт тот же переход (кандидаты: `ABCS_Glass::Select(Player)`, `OnGlassSelected` состояния, `GA_MainGameState_SuggestChangeRules_C:Accept/Change`, обработчики виджетов). Записать в findings.
-- [ ] **Step 2: Падающие тесты** (гость в бесконечном режиме, сохранения заблокированы). Ввести в `tests/harness.py` базовый класс `BoutTestCase(unittest.TestCase)`: `setUp` — `self.before = saves.snapshot()`, гость в бесконечном режиме с `Saves.Block(true)` (через `Challenge.StartNew()`, если не в режиме); `tearDown` — `saves.assert_saves_unchanged(self.before)`. Тесты задач 4–7 наследуют его. `test_select_glass_advances_state` — дождаться `State() == "SelectGlassPlayer"`, `SelectGlass(1)`; за ≤ 5 с `State()` ∈ {`SelectGlassBartender`, `SelectedGlassBoth`, `Cheer`} и стакан слота 1 выбран игроком; `test_rule_accept_advances_state` — в `SuggestChangeRules` (если правило предложено) `RuleAccept()` переводит в `PlayDrinkToBoard` ≤ 10 с; `test_full_bout_runs_unattended` — `AutoBout(40)` возвращает `bust_*` за ≤ 15 мин.
-- [ ] **Step 3: Запустить** `python -m unittest tests.test_actions -v` → FAIL.
-- [ ] **Step 4: Реализовать `actions.lua`** по найденным в шаге 1 функциям.
-- [ ] **Step 5: Запустить** → PASS. Findings: для каждого действия — функция, побочные эффекты, ограничения.
-- [ ] **Step 6: Commit** — `git commit -m "spike: drive human actions programmatically"`
+- [ ] **Step 1: Find how the game takes each action.** For each state with input (`PlayDrinkToBoard`, `SelectTrickCard`, `SelectGlassPlayer`, `SuggestChangeRules`, `ChoiseSkillItem`), trace on the game thread (a window opened when the state is created, ≤ 3 records per function, hooks removed afterwards) and write down the call chain for manual input; find a function that, called from Lua, makes the same transition (candidates: `ABCS_Glass::Select(Player)`, the state's `OnGlassSelected`, `GA_MainGameState_SuggestChangeRules_C:Accept/Change`, widget handlers). Write it in the findings.
+- [ ] **Step 2: Failing tests** (the guest in endless mode, saves blocked). Add to `tests/harness.py` a base class `BoutTestCase(unittest.TestCase)`: `setUp` takes `self.before = saves.snapshot()` and puts the guest in endless mode with `Saves.Block(true)` (through `Challenge.StartNew()` if not in the mode); `tearDown` runs `saves.assert_saves_unchanged(self.before)`. The tests of tasks 4 to 7 inherit it. `test_select_glass_advances_state`: wait for `State() == "SelectGlassPlayer"`, `SelectGlass(1)`; within 5 s `State()` is one of {`SelectGlassBartender`, `SelectedGlassBoth`, `Cheer`} and the slot 1 glass is picked by the player; `test_rule_accept_advances_state`: in `SuggestChangeRules` (if a rule is offered) `RuleAccept()` leads to `PlayDrinkToBoard` within 10 s; `test_full_bout_runs_unattended`: `AutoBout(40)` returns `bust_*` within 15 min.
+- [ ] **Step 3: Run** `python -m unittest tests.test_actions -v` → FAIL.
+- [ ] **Step 4: Implement `actions.lua`** with the functions found in step 1.
+- [ ] **Step 5: Run** → PASS. Findings: for each action, the function, its side effects, its limits.
+- [ ] **Step 6: Commit:** `git commit -m "spike: drive human actions programmatically"`
 
-### Task 5: Шлюз (спайк 1)
+### Task 5: The gate (spike 1)
 
 **Files:**
 - Create: `mods/DGRVersus/Scripts/versus/gate.lua`, `tests/test_gate.py`
-- Modify: `docs/findings/phase0.md` (раздел «Шлюз»)
+- Modify: `docs/findings/phase0.md` (section "The gate")
 
 **Interfaces:**
-- Consumes: `Actions.State()`, `Actions.AutoBout` (для доведения до нужного состояния).
-- Produces (Lua): `Gate.Hold(reason: string, timeoutMs: integer)`; `Gate.Release(reason: string)`; `Gate.IsHeld() -> boolean`. По истечении `timeoutMs` шлюз отпускается сам и пишет в лог `gate timeout: <reason>`.
+- Consumes: `Actions.State()`, `Actions.AutoBout` (to reach the state needed).
+- Produces (Lua): `Gate.Hold(reason: string, timeoutMs: integer)`; `Gate.Release(reason: string)`; `Gate.IsHeld() -> boolean`. When `timeoutMs` runs out, the gate releases itself and logs `gate timeout: <reason>`.
 
-- [ ] **Step 1: Падающие тесты** (гость, бой, сохранения заблокированы; `setUp`/`tearDown` со `snapshot()`/`assert_saves_unchanged` — как в задаче 4, общий базовый класс `tests/harness.py: BoutTestCase`): `test_hold_freezes_state_machine` — при создании `GA_MainGameState_SelectGlassBartender_C` вызвать `Gate.Hold("t", 60000)`; через 5 с `State() == "SelectGlassBartender"`; после `Gate.Release("t")` за ≤ 5 с `State() != "SelectGlassBartender"`. `test_hold_times_out` — `Gate.Hold("t", 2000)`, через 3 с `Gate.IsHeld() == false`. `test_media_resumes_after_release` — во время удержания и после него время воспроизведения видео богини (`ABCS_Drinker_Bartender.MediaPlayerHandlers`) соответственно стоит и снова идёт.
-- [ ] **Step 2: Запустить** `python -m unittest tests.test_gate -v` → FAIL.
-- [ ] **Step 3: Реализовать `gate.lua`.** Сравнить кандидатов: `UGameplayStatics::SetGamePaused` и `SetGlobalTimeDilation` (очень малое значение); критерии — цикл UE4SS продолжает работать, задачи способностей (`WaitDelay`, таймлайны) и видео стоят, после отпускания всё идёт как раньше. Выбранный — в `gate.lua`, сравнение — в findings.
-- [ ] **Step 4: Запустить** → PASS.
-- [ ] **Step 5: Commit** — `git commit -m "spike: gate that holds the match state machine"`
+- [ ] **Step 1: Failing tests** (the guest, a bout, saves blocked; `setUp`/`tearDown` with `snapshot()`/`assert_saves_unchanged` as in task 4, through the shared base class `tests/harness.py: BoutTestCase`): `test_hold_freezes_state_machine`: when `GA_MainGameState_SelectGlassBartender_C` is created, call `Gate.Hold("t", 60000)`; 5 s later `State() == "SelectGlassBartender"`; after `Gate.Release("t")`, within 5 s `State() != "SelectGlassBartender"`. `test_hold_times_out`: `Gate.Hold("t", 2000)`, 3 s later `Gate.IsHeld() == false`. `test_media_resumes_after_release`: the goddess's video play time (`ABCS_Drinker_Bartender.MediaPlayerHandlers`) stands still during the hold and runs again after it.
+- [ ] **Step 2: Run** `python -m unittest tests.test_gate -v` → FAIL.
+- [ ] **Step 3: Implement `gate.lua`.** Compare the candidates `UGameplayStatics::SetGamePaused` and `SetGlobalTimeDilation` (a very small value). The criteria: the UE4SS loop keeps running, ability tasks (`WaitDelay`, timelines) and videos stop, and after the release everything goes on as before. The chosen one goes into `gate.lua`, the comparison into the findings.
+- [ ] **Step 4: Run** → PASS.
+- [ ] **Step 5: Commit:** `git commit -m "spike: gate that holds the match state machine"`
 
-### Task 6: Точки случайности и навязывание результата (спайк 2)
+### Task 6: Random points and forcing the result (spike 2)
 
 **Files:**
 - Create: `mods/DGRVersus/Scripts/versus/force.lua`, `tests/test_force.py`, `docs/findings/random-points.md`
 
 **Interfaces:**
 - Consumes: `Gate`, `Actions`, `Saves`, `Challenge`.
-- Produces (Lua): `Force.Capture() -> table` — `{deck = {DrinkID…}, board = {DrinkID слота 1, 2, 3}, famSkill = <id|nil>, suggest = <bool|nil>, coin = <bool|nil>}` для текущего хода; `Force.SetDeckOrder(ids: integer[]) -> boolean`; `Force.SetBoard(ids: integer[]) -> boolean` (итог после перемешивания, по слотам); `Force.SetFamSkill(id: integer) -> boolean`; `Force.SetSuggest(on: boolean) -> boolean`; `Force.SetCoin(won: boolean) -> boolean`.
+- Produces (Lua): `Force.Capture() -> table`, `{deck = {DrinkID...}, board = {DrinkID of slot 1, 2, 3}, famSkill = <id|nil>, suggest = <bool|nil>, coin = <bool|nil>}` for the current turn; `Force.SetDeckOrder(ids: integer[]) -> boolean`; `Force.SetBoard(ids: integer[]) -> boolean` (the result after the shuffle, by slot); `Force.SetFamSkill(id: integer) -> boolean`; `Force.SetSuggest(on: boolean) -> boolean`; `Force.SetCoin(won: boolean) -> boolean`.
 
-- [ ] **Step 1: Инвентаризация.** Трассировкой в игровом потоке (только `/Script/Bacchus.*`, окно по ходу, ≤ 3 записи на функцию, хуки снимаются после) на 3 боях в госте собрать все места, где входит случайность. В `random-points.md` — таблица: точка, функция/свойство, когда вызывается, как навязать результат, проверено ли. Стартовый список — раздел 7.3 спеки.
-- [ ] **Step 2: Падающие тесты** (наследуют `BoutTestCase`): `test_board_matches_forced_ids` — перед `ShuffleDrinksOnBoard` `SetBoard({a, b, c})` (ID из текущей колоды); после перемешивания `Capture().board == {a, b, c}`; `test_deck_order_forced` — `SetDeckOrder(ids)` перед `PlayDrinkToBoard`, вытянутые напитки идут в этом порядке; `test_fam_skill_forced` — `SetFamSkill(id)` перед `SuggestChangeRules`, предложено именно правило `id`; `test_suggest_forced` — `SetSuggest(false)` → правило не предложено; `test_coin_forced` — `SetCoin(true)` → `bWonCoinFlip == true`.
-- [ ] **Step 3: Запустить** `python -m unittest tests.test_force -v` → FAIL.
-- [ ] **Step 4: Реализовать `force.lua`** по таблице из шага 1 (с `Gate`, если результат нужно навязать до того, как игра его использует).
-- [ ] **Step 5: Запустить** → PASS. Для точек, которые навязать не удалось, — запись в `random-points.md` с причиной и предложением (выравнивание снимком после хода, спека 7.4).
-- [ ] **Step 6: Commit** — `git commit -m "spike: capture and force random outcomes"`
+- [ ] **Step 1: Inventory.** By tracing on the game thread (only `/Script/Bacchus.*`, a window per turn, ≤ 3 records per function, hooks removed afterwards) over 3 bouts in the guest, collect every place where chance enters. In `random-points.md`, a table: the point, the function or property, when it is called, how to force the result, whether it is checked. The starting list is section 7.3 of the spec.
+- [ ] **Step 2: Failing tests** (inheriting `BoutTestCase`): `test_board_matches_forced_ids`: before `ShuffleDrinksOnBoard`, `SetBoard({a, b, c})` (IDs from the current deck); after the shuffle `Capture().board == {a, b, c}`; `test_deck_order_forced`: `SetDeckOrder(ids)` before `PlayDrinkToBoard`, and the drinks drawn come in that order; `test_fam_skill_forced`: `SetFamSkill(id)` before `SuggestChangeRules`, and exactly rule `id` is offered; `test_suggest_forced`: `SetSuggest(false)` means no rule is offered; `test_coin_forced`: `SetCoin(true)` gives `bWonCoinFlip == true`.
+- [ ] **Step 3: Run** `python -m unittest tests.test_force -v` → FAIL.
+- [ ] **Step 4: Implement `force.lua`** from the table of step 1 (with `Gate` if the result has to be forced before the game uses it).
+- [ ] **Step 5: Run** → PASS. For points that could not be forced, an entry in `random-points.md` with the reason and a proposal (aligning with a snapshot after the turn, spec 7.4).
+- [ ] **Step 6: Commit:** `git commit -m "spike: capture and force random outcomes"`
 
-### Task 7: Визуально корректная подмена стакана богини (спайк 6)
+### Task 7: A visually correct swap of the goddess's glass (spike 6)
 
 **Files:**
 - Create: `mods/DGRVersus/Scripts/versus/goddess.lua`, `tests/test_goddess_glass.py`
-- Modify: `mods/DGRVersus/Scripts/main.lua` (прототип использует `goddess.lua`)
+- Modify: `mods/DGRVersus/Scripts/main.lua` (the prototype uses `goddess.lua`)
 
 **Interfaces:**
 - Consumes: `Actions`, `Saves`, `Challenge`.
 - Produces (Lua): `Goddess.Install()`; `Goddess.QueueGlass(slot: integer)`; `Goddess.LastResult() -> string` (`"override" | "agree" | "taken" | "ai"`).
 
-- [ ] **Step 1: Выяснить, что делают `BP_Glass_C:Select/Deselect`.** Проверить, вызывает ли `aiGlass:Deselect()` из Lua BP-переопределение (счётчик-хук на `/Game/Bacchus/Gameplay/Prop/Glass/BP_Glass.BP_Glass_C:Deselect`); при необходимости вызвать BP-функцию явно. Если поведение неясно — открыть байткод `BP_Glass` в FModel с usmap из `dumps/` (пользователь или computer-use). Итог — в findings.
-- [ ] **Step 2: Падающий тест** (наследует `BoutTestCase`): `test_swap_leaves_only_goddess_glass_selected` — `QueueGlass(s)` со слотом, отличным от выбора ИИ (ИИ определить по `LastResult()`; повторять ходы до `"override"`); сразу и через 300 мс: у стакана ИИ `IsSelected == false` и `SelectedBy` невалиден, у выбранного `IsSelected == true` и `SelectedBy` — бармен.
-- [ ] **Step 3: Запустить** `python -m unittest tests.test_goddess_glass -v` → FAIL (это текущий баг).
-- [ ] **Step 4: Реализовать `goddess.lua`** с корректным сбросом визуального состояния; прототип `DGRVersus` переводится на него.
-- [ ] **Step 5: Запустить** → PASS.
-- [ ] **Step 6: Commit** — `git commit -m "spike: visually correct goddess glass override"`
+- [ ] **Step 1: Find out what `BP_Glass_C:Select/Deselect` do.** Check whether `aiGlass:Deselect()` from Lua calls the BP override (a counter hook on `/Game/Bacchus/Gameplay/Prop/Glass/BP_Glass.BP_Glass_C:Deselect`); call the BP function explicitly if needed. If the behaviour is unclear, open the `BP_Glass` bytecode in FModel with the usmap from `dumps/` (the user or computer use). The result goes into the findings.
+- [ ] **Step 2: Failing test** (inheriting `BoutTestCase`): `test_swap_leaves_only_goddess_glass_selected`: `QueueGlass(s)` with a slot other than the AI's pick (the AI's pick is known from `LastResult()`; repeat turns until `"override"`); at once and 300 ms later the AI's glass has `IsSelected == false` and no valid `SelectedBy`, and the picked one has `IsSelected == true` with the bartender as `SelectedBy`.
+- [ ] **Step 3: Run** `python -m unittest tests.test_goddess_glass -v` → FAIL (this is the current bug).
+- [ ] **Step 4: Implement `goddess.lua`** with a correct reset of the visual state; the `DGRVersus` prototype moves to it.
+- [ ] **Step 5: Run** → PASS.
+- [ ] **Step 6: Commit:** `git commit -m "spike: visually correct goddess glass override"`
 
-### Task 8: DGRNet — сборка C++-мода UE4SS (спайк 5, часть 1)
+### Task 8: DGRNet, building the UE4SS C++ mod (spike 5, part 1)
 
 **Files:**
-- Create: `native/DGRNet/` (проект по шаблону C++-мода RE-UE4SS на коммите `69732ea2`), `native/DGRNet/src/dllmain.cpp`, `tools/build_dgrnet.ps1`, `tests/test_dgrnet_load.py`
-- Modify: `tools/deploy_mods.ps1` (кладёт `ue4ss/Mods/DGRNet/dlls/main.dll` и включает мод)
+- Create: `native/DGRNet/` (a project from the RE-UE4SS C++ mod template at commit `69732ea2`), `native/DGRNet/src/dllmain.cpp`, `tools/build_dgrnet.ps1`, `tests/test_dgrnet_load.py`
+- Modify: `tools/deploy_mods.ps1` (puts `ue4ss/Mods/DGRNet/dlls/main.dll` in place and enables the mod)
 
 **Interfaces:**
-- Produces (Lua, регистрируется C++-модом во всех Lua-состояниях): `DGRNet.Version() -> string` (`"0.1.0"`), `DGRNet.UE4SSCommit() -> string` (`"69732ea2"`).
+- Produces (Lua, registered by the C++ mod in every Lua state): `DGRNet.Version() -> string` (`"0.1.0"`), `DGRNet.UE4SSCommit() -> string` (`"69732ea2"`).
 
-- [ ] **Step 1: Получить исходники** (загрузка — с разрешения пользователя): `git clone --recurse-submodules https://github.com/UE4SS-RE/RE-UE4SS native/third_party/RE-UE4SS`, `git -C native/third_party/RE-UE4SS checkout 69732ea2 && git submodule update --init --recursive`. Проверка: подмодуль `UEPseudo` скачан (доступ через привязку GitHub к Epic). Требуемые инструменты сборки (xmake/CMake) — по документации этого коммита; доустановка — с разрешения.
-- [ ] **Step 2: Собрать UE4SS `Game__Shipping__Win64`** скриптом `tools/build_dgrnet.ps1` (окружение — `vcvars64.bat` из Build Tools 2026). Заменить установленный `UE4SS.dll` своей сборкой (оригинал — в `tools/_backup/`), чтобы ABI мода и UE4SS совпадали. Проверка: обе копии стартуют, в `UE4SS.log` нет ошибок, тесты задачи 1 проходят.
-- [ ] **Step 3: Падающий тест** `test_dgrnet_version`: в обеих копиях `value("DGRNet.Version()") == "0.1.0"` и `value("DGRNet.UE4SSCommit()") == "69732ea2"`.
-- [ ] **Step 4: Запустить** `python -m unittest tests.test_dgrnet_load -v` → FAIL.
-- [ ] **Step 5: Реализовать `dllmain.cpp`** — минимальный C++-мод, регистрирующий таблицу `DGRNet` в `on_lua_start`.
-- [ ] **Step 6: Собрать, установить, запустить** тест → PASS.
-- [ ] **Step 7: Commit** — `git add native/DGRNet tools/build_dgrnet.ps1 tools/deploy_mods.ps1 tests/test_dgrnet_load.py && git commit -m "spike: DGRNet C++ mod builds and loads"`
+- [ ] **Step 1: Get the sources** (downloads with the user's permission): `git clone --recurse-submodules https://github.com/UE4SS-RE/RE-UE4SS native/third_party/RE-UE4SS`, `git -C native/third_party/RE-UE4SS checkout 69732ea2 && git submodule update --init --recursive`. Check: the `UEPseudo` submodule is downloaded (access through a GitHub account linked to Epic). The build tools needed (xmake or CMake) follow this commit's docs; installing more of them needs permission.
+- [ ] **Step 2: Build UE4SS `Game__Shipping__Win64`** with `tools/build_dgrnet.ps1` (the environment comes from `vcvars64.bat` of Build Tools 2026). Replace the installed `UE4SS.dll` with our build (the original goes to `tools/_backup/`) so the mod's and UE4SS's ABI match. Check: both copies start, `UE4SS.log` has no errors, the task 1 tests pass.
+- [ ] **Step 3: Failing test** `test_dgrnet_version`: in both copies `value("DGRNet.Version()") == "0.1.0"` and `value("DGRNet.UE4SSCommit()") == "69732ea2"`.
+- [ ] **Step 4: Run** `python -m unittest tests.test_dgrnet_load -v` → FAIL.
+- [ ] **Step 5: Implement `dllmain.cpp`**: a minimal C++ mod that registers the `DGRNet` table in `on_lua_start`.
+- [ ] **Step 6: Build, install, run** the test → PASS.
+- [ ] **Step 7: Commit:** `git add native/DGRNet tools/build_dgrnet.ps1 tools/deploy_mods.ps1 tests/test_dgrnet_load.py && git commit -m "spike: DGRNet C++ mod builds and loads"`
 
-### Task 9: DGRNet — лобби и P2P между аккаунтами (спайк 0-Steam и 5, часть 2)
+### Task 9: DGRNet, a lobby and P2P between accounts (spike 0 Steam part and spike 5, part 2)
 
 **Files:**
 - Create: `native/DGRNet/src/steam_net.h`, `native/DGRNet/src/steam_net.cpp`, `tests/test_p2p.py`
 - Modify: `native/DGRNet/src/dllmain.cpp`
 
 **Interfaces:**
-- Consumes: `DGRNet` из задачи 8; заголовки Steamworks v164 — из исходников UE 5.8 (`Engine/Source/ThirdParty/Steamworks/Steamv164`, разреженная выгрузка, доступ через Epic) или SDK пользователя; функции — через `GetProcAddress` из уже загруженного `steam_api64.dll` (Steam инициализирован игрой).
-- Produces (Lua): `DGRNet.MySteamId() -> string`; `DGRNet.HostLobby() -> boolean` (асинхронно; готовность — `DGRNet.Lobby() -> string|nil`); `DGRNet.FriendLobbies() -> table` (`{[steamId] = lobbyId}` — друзья в этой игре с лобби); `DGRNet.JoinLobby(lobbyId: string) -> boolean`; `DGRNet.Peer() -> string|nil`; `DGRNet.Send(payload: string) -> boolean` (надёжно, канал 0); `DGRNet.Poll() -> table` (массив строк, забирает очередь; вызывается только из Lua в игровом потоке). Приём в C++ складывает сообщения в очередь под мьютексом и никогда не трогает Lua.
+- Consumes: `DGRNet` from task 8; the Steamworks v164 headers from the UE 5.8 sources (`Engine/Source/ThirdParty/Steamworks/Steamv164`, a sparse checkout, access through Epic) or the user's SDK; the functions through `GetProcAddress` from the already loaded `steam_api64.dll` (Steam is initialized by the game).
+- Produces (Lua): `DGRNet.MySteamId() -> string`; `DGRNet.HostLobby() -> boolean` (asynchronous; ready when `DGRNet.Lobby() -> string|nil` gives one); `DGRNet.FriendLobbies() -> table` (`{[steamId] = lobbyId}`, friends in this game who have a lobby); `DGRNet.JoinLobby(lobbyId: string) -> boolean`; `DGRNet.Peer() -> string|nil`; `DGRNet.Send(payload: string) -> boolean` (reliable, channel 0); `DGRNet.Poll() -> table` (an array of strings; drains the queue; called only from Lua on the game thread). The C++ receiving side puts messages into a queue under a mutex and never touches Lua.
 
-- [ ] **Step 1: Предусловие** — аккаунты `<host>` и №2 в друзьях Steam (проверить у пользователя).
-- [ ] **Step 2: Падающие тесты** (обе копии на титульном экране): `test_host_and_join` — `host.lua("DGRNet.HostLobby()")`; за ≤ 20 с у гостя `FriendLobbies()` содержит Steam ID хоста; `JoinLobby` → за ≤ 20 с у обоих `Peer()` = Steam ID другого; `test_ping_pong` — 20 раз: хост `Send("ping:<n>")`, гость получает ровно его через `Poll()` за ≤ 5 с и отвечает `pong:<n>`; порядок и количество сохраняются; `test_poll_is_empty_without_traffic` — без отправки `Poll()` возвращает пустую таблицу у обоих.
-- [ ] **Step 3: Запустить** `python -m unittest tests.test_p2p -v` → FAIL.
-- [ ] **Step 4: Реализовать `steam_net.cpp`** (лобби — `ISteamMatchmaking`, результат асинхронных вызовов — опросом `ISteamUtils::IsAPICallCompleted/GetAPICallResult`, сообщения — `ISteamNetworkingMessages` с автопринятием сессии встречной отправкой) и привязку к Lua.
-- [ ] **Step 5: Собрать, установить, запустить** → PASS. Если Steam P2P между двумя аккаунтами на одном ПК не работает — записать симптомы в findings и один раз прогнать `test_p2p` на втором ПК (спека 7.9).
-- [ ] **Step 6: Commit** — `git commit -m "spike: Steam lobby and P2P messages between two accounts"`
+- [ ] **Step 1: Precondition:** the `<host>` account and account 2 are Steam friends (check with the user).
+- [ ] **Step 2: Failing tests** (both copies at the title screen): `test_host_and_join`: `host.lua("DGRNet.HostLobby()")`; within 20 s the guest's `FriendLobbies()` contains the host's Steam ID; `JoinLobby`, then within 20 s both have `Peer()` = the other's Steam ID; `test_ping_pong`: 20 times, the host does `Send("ping:<n>")`, the guest receives exactly that through `Poll()` within 5 s and answers `pong:<n>`; the order and count are kept; `test_poll_is_empty_without_traffic`: with nothing sent, `Poll()` returns an empty table on both.
+- [ ] **Step 3: Run** `python -m unittest tests.test_p2p -v` → FAIL.
+- [ ] **Step 4: Implement `steam_net.cpp`** (the lobby through `ISteamMatchmaking`, the results of async calls by polling `ISteamUtils::IsAPICallCompleted/GetAPICallResult`, messages through `ISteamNetworkingMessages` with the session accepted by sending back) and its Lua binding.
+- [ ] **Step 5: Build, install, run** → PASS. If Steam P2P between two accounts on one PC does not work, write the symptoms in the findings and run `test_p2p` once on a second PC (spec 7.9).
+- [ ] **Step 6: Commit:** `git commit -m "spike: Steam lobby and P2P messages between two accounts"`
 
-### Task 10: Итоги фазы 0 и план фаз 1–3
+### Task 10: Phase 0 results and the plan for phases 1 to 3
 
 **Files:**
-- Modify: `docs/findings/phase0.md`, `docs/specs/2026-12-12-dgr-versus-design.md` (раздел 9 — итог каждого спайка)
-- Create: `docs/superpowers/plans/<дата>-dgr-versus-phase1.md`
+- Modify: `docs/findings/phase0.md`, `docs/specs/2026-12-12-dgr-versus-design.md` (section 9, the result of each spike)
+- Create: `docs/superpowers/plans/<date>-dgr-versus-phase1.md`
 
-- [ ] **Step 1:** Для каждого спайка записать вердикт (работает / как / ограничения) и что меняется в дизайне; правки спеки показать пользователю.
-- [ ] **Step 2:** Прогнать все тесты фазы: `python -m unittest discover -s tests -v` → PASS (тесты, которым нужен бой, — в госте).
-- [ ] **Step 3:** Написать план следующей фазы (зеркальная партия: протокол, хост/гость, сверки и выравнивание; затем жизни и бои, интерфейс, релиз на Nexus) навыком superpowers:writing-plans.
-- [ ] **Step 4: Commit** — `git commit -m "phase0: findings and next plan"`
+- [ ] **Step 1:** For each spike write a verdict (works / how / limits) and what changes in the design; show the spec changes to the user.
+- [ ] **Step 2:** Run every test of the phase: `python -m unittest discover -s tests -v` → PASS (tests that need a bout run in the guest).
+- [ ] **Step 3:** Write the next phase's plan (the mirrored match: protocol, host and guest, checks and alignment; then lives and bouts, the interface, the Nexus release) with the superpowers:writing-plans skill.
+- [ ] **Step 4: Commit:** `git commit -m "phase0: findings and next plan"`
