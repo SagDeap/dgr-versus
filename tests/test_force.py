@@ -86,6 +86,8 @@ class MirrorTest(unittest.TestCase):
             # installed before the run starts, so both copies count their draws from the first one
             g.lua('Force.Install(4242)')
             g.lua('Goddess.Install()')
+            # a failed test must not leave its hooks reseeding the next test's draws
+            self.addCleanup(g.lua, 'Force.Uninstall() Goddess.Uninstall()')
             self.assertEqual(g.value('Challenge.StartNew()'), 'true')
         for g in (host, guest):
             harness.wait_for(g, 'Challenge.InMainGame()', 'true', 90)
@@ -116,9 +118,6 @@ class MirrorTest(unittest.TestCase):
                 raise result
         histories = [g.lua('out(table.concat(Force.History(), string.char(10)))', timeout=30).splitlines()
                      for g in (host, guest)]
-        for g in (host, guest):
-            g.lua('Force.Uninstall()')
-            g.lua('Goddess.Uninstall()')
         self.assertGreater(len(histories[0]), 5, f'too few random points recorded: {histories}')
         self.maxDiff = None
         self.assertEqual(histories[0], histories[1], f'bouts diverged ({results})')

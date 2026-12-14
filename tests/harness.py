@@ -65,6 +65,19 @@ def bench() -> tuple[Game, Game]:
 
 BUSTS = {'BustPlayer': 'bust_player', 'BustBartender': 'bust_bartender', 'BustBoth': 'bust_both'}
 
+# The bout's bust state, kept in the copy's LAST_BUST when its object appears: AutoStep and Replay click dialogue
+# and skip buttons on, so a bust screen can be gone before a poll of Actions.State() sees it.
+BUST_WATCH = '''LAST_BUST = nil
+if not BUST_WATCHING then
+    BUST_WATCHING = true
+    for _, name in ipairs({ "BustPlayer", "BustBartender", "BustBoth" }) do
+        NotifyOnNewObject("/Game/Bacchus/Gameplay/MainGame/State/GA_MainGameState_" .. name
+            .. ".GA_MainGameState_" .. name .. "_C", function(o)
+            if not o:GetFName():ToString():find("^Default__") then LAST_BUST = name end
+        end)
+    end
+end'''
+
 
 def tick_until(games: list[Game], tick: str, done: str, timeout: float) -> None:
     """Run the Lua `tick` in every game every 0.2 s until the Lua `done` is true in all of them."""
@@ -98,9 +111,13 @@ def auto_bout(game: Game, max_turns: int, timeout: float = 900, step: str = 'Act
     """Play a whole bout with the simplest policy (Actions.AutoStep), or with the Lua chunk `step` run each tick.
     Returns 'bust_player' | 'bust_bartender' | 'bust_both', or 'timeout' after max_turns turns or timeout seconds.
     Lives here rather than in Lua: a Lua call cannot wait on the game thread."""
+    game.lua(BUST_WATCH)
     turns, last, deadline = 0, None, time.time() + timeout
     while time.time() < deadline:
         game.lua(step)
+        bust = game.value('LAST_BUST')
+        if bust in BUSTS:
+            return BUSTS[bust]
         state = game.value('Actions.State()')
         if state in BUSTS:
             return BUSTS[state]

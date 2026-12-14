@@ -10,18 +10,6 @@ GIVE_TRICK_1 = f'FindFirstOf("BCS_PlayerProgressSubsystem"):AddCurrentSkillItemA
 TIPSY = 'FindFirstOf("BCS_MainGameSubsystem").Player.DrinkerStatus:SetCurrentAlcohol(5, false)'
 HAND_SHOWN = 'Actions.State() == "SelectTrickCard" and FindFirstOf("WB_MainGame_BeforeStart_V2_C"):IsVisible()'
 TAKE = 'out(table.concat(Record.Take(), string.char(10)))'
-# The bout's bust state, kept in LAST_BUST when it appears: the guest's Replay clicks dialogue and skip buttons on,
-# so its bust screen can be gone before a poll sees it.
-BUST_WATCH = '''LAST_BUST = nil
-if not BUST_WATCHING then
-    BUST_WATCHING = true
-    for _, name in ipairs({ "BustPlayer", "BustBartender", "BustBoth" }) do
-        NotifyOnNewObject("/Game/Bacchus/Gameplay/MainGame/State/GA_MainGameState_" .. name
-            .. ".GA_MainGameState_" .. name .. "_C", function(o)
-            if not o:GetFName():ToString():find("^Default__") then LAST_BUST = name end
-        end)
-    end
-end'''
 HAND = 'FindFirstOf("WB_MainGame_BeforeStart_V2_C")'
 DISCARDING = f'Actions.State() == "DrawCard" and {HAND}:IsVisible() and {HAND}.bDiscardMode'
 
@@ -150,7 +138,7 @@ class ReplayTest(unittest.TestCase):
     def test_replayed_bout_matches_the_host(self):
         host, guest = self.host, self.guest
         for g in (host, guest):
-            g.lua(BUST_WATCH)
+            g.lua(harness.BUST_WATCH)
         self.start_from_the_hosts_run()
         # the goddess takes the right glass in both copies (her pick is the guest's decision in PvP)
         queue_her_glass = 'if Actions.State() == "SelectGlassPlayer" then Goddess.QueueGlass(3) end'
