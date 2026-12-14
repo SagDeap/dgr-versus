@@ -8,6 +8,14 @@ COMMENT = re.compile(r'^\s*--')
 
 
 class LuaRulesTest(unittest.TestCase):
+    def test_key_binds_only_queue(self):
+        """UE4SS runs RegisterKeyBind callbacks on its own event-loop thread, not the game thread: the PvP app's
+        keys only queue their handler (App.Key), and App.Tick runs it on the game thread (final review)."""
+        main = (ROOT / 'mods' / 'DGRVersus' / 'Scripts' / 'main.lua').read_text(encoding='utf-8')
+        binds = [line for line in main.splitlines() if 'RegisterKeyBind(' in line and not COMMENT.match(line)]
+        self.assertTrue(binds)
+        self.assertEqual([b for b in binds if 'App.Key(' not in b], [])
+
     def test_no_async_lua_apis(self):
         """Lua off the game thread corrupted a lua_State and crashed the game (2026-12-12)."""
         hits = []

@@ -4,14 +4,19 @@ from tests import harness
 from tests.harness import saves
 from tests.test_match import MODULES
 
-# main.lua's 100 ms loop as the tests run it in each copy; an error stops it and is kept in APP_ERROR
+# main.lua's 100 ms loop as the tests run it in each copy; an error stops it and is kept in APP_ERROR (by
+# CancelDelayedAction: this UE4SS keeps a loop running whatever its callback returns)
 APP_LOOP = '''APP_LOOP_ON, APP_ERROR = true, nil
 if not APP_LOOP_RUNNING then
     APP_LOOP_RUNNING = true
-    LoopInGameThreadWithDelay(100, function()
-        if not APP_LOOP_ON then APP_LOOP_RUNNING = false return true end
+    APP_LOOP_HANDLE = LoopInGameThreadWithDelay(100, function()
+        if not APP_LOOP_ON then APP_LOOP_RUNNING = false CancelDelayedAction(APP_LOOP_HANDLE) return end
         local ok, err = pcall(App.Tick)
-        if not ok then APP_ERROR, APP_LOOP_ON, APP_LOOP_RUNNING = tostring(err), false, false return true end
+        if not ok then
+            APP_ERROR, APP_LOOP_ON, APP_LOOP_RUNNING = tostring(err), false, false
+            CancelDelayedAction(APP_LOOP_HANDLE)
+            return
+        end
         return false
     end)
 end'''
@@ -24,7 +29,7 @@ def load_app(test, game) -> None:
 
 
 class AppTest(unittest.TestCase):
-    """The keys and texts two players use to meet and play (F7 host, F8 + code + Enter join, F9, J/K/L)."""
+    """The keys and texts two players use to meet and play (F7 host, F8 + code join, F9, J/K/L)."""
 
     def setUp(self):
         self.before = saves.snapshot()
@@ -38,7 +43,8 @@ class AppTest(unittest.TestCase):
             g.lua(APP_LOOP)
 
     def meet_by_keys(self):
-        """F7 on the host; F8, the code's digits and Enter on the guest; both reach a bout."""
+        """F7 on the host; F8 and the code's digits on the guest (no Enter: the game's menu takes it); both reach a
+        bout."""
         self.assertEqual(self.host.value('App.Text()'), 'DGR Versus 0.0.1: F7 host a match, F8 join by code')
         self.host.lua('App.OnHostKey()')
         code = self.host.value('App.Status().code')
@@ -47,8 +53,10 @@ class AppTest(unittest.TestCase):
         self.guest.lua('App.OnJoinKey()')
         self.guest.lua(f'App.OnDigit({code[0]}) App.OnDigit({code[1]})')
         self.assertEqual(self.guest.value('App.Text()'),
-                         f'Join: type the code {code[:2]}__ and press Enter (F9 cancel)')
-        self.guest.lua(f'App.OnDigit({code[2]}) App.OnDigit({code[3]}) App.OnEnter()')
+                         f'Join: type the code {code[:2]}__ (F9 cancel)')
+        self.guest.lua(f'App.OnDigit({code[2]}) App.OnDigit({code[3]})')
+        # the fourth digit starts the join
+        self.assertEqual(self.guest.value('App.Status().screen'), 'joining')
         for g in (self.host, self.guest):
             harness.wait_for(g, 'APP_ERROR == nil and Match.Status().phase', 'bout', 90)
 
@@ -70,6 +78,12 @@ class AppTest(unittest.TestCase):
             g.lua('App.OnCancelKey()')
             self.assertEqual(g.value('Link.State()'), 'idle')
         saves.assert_saves_unchanged(self.before)
+
+    def test_key_presses_wait_for_the_game_thread(self):
+        # key callbacks run off the game thread, so a press only queues its handler; App.Tick runs it
+        self.assertEqual(self.guest.value('(function() KEY_RAN = false App.Key(function() KEY_RAN = true end) '
+                                          'return KEY_RAN end)()'), 'false')
+        harness.wait_for(self.guest, 'KEY_RAN', 'true', 5)
 
     def test_glass_key_outside_her_turn_is_ignored(self):
         self.meet_by_keys()

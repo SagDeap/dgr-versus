@@ -1,11 +1,13 @@
 -- App: the mod's keys and on-screen text around Link and Match (DGR Versus 0.0.1). Loading this file has no side
 -- effects; it returns the module table. Game thread only; main.lua binds the keys and calls Tick every 100 ms.
 --
+--   Key(handler)       queue one of the handlers below for the next Tick. UE4SS runs key callbacks on its own
+--                      event-loop thread, not the game thread, so main.lua binds every key through this.
 --   OnHostKey()        F7 at the title: open a lobby and show its code
 --   OnJoinKey()        F8 at the title: type a code
---   OnDigit(d)         0-9 while typing the code
+--   OnDigit(d)         0-9 while typing the code; the 4th digit looks for the lobby with that code. No Enter: at the
+--                      title the game's menu takes Enter and would press its selected button.
 --   OnBackspace()      while typing the code
---   OnEnter()          while typing: look for the lobby with that code
 --   OnCancelKey()      F9: stop typing, close the lobby, leave the match, or put a finished match away
 --   OnGlassKey(slot)   J/K/L for the goddess's player on her turn: glass 1/2/3 = left/center/right -> true if taken
 --   Tick()             the lobby until the match begins, then the match; the overlay text; the shield over the
@@ -29,6 +31,7 @@ local screen, code, typed = "idle", nil, ""
 local hosted = false -- the lobby was ours (F7), not one we looked for (F8)
 local notice, noticeUntil = nil, 0
 local shown = nil
+local keys = {} -- handlers queued by key callbacks, run by the next Tick
 
 local function Notice(text)
     notice, noticeUntil = text, os.clock() + NOTICE_S
@@ -56,19 +59,22 @@ function App.OnJoinKey()
     screen, typed = "typing", ""
 end
 
+function App.Key(handler)
+    keys[#keys + 1] = handler
+end
+
 function App.OnDigit(d)
-    if screen == "typing" and #typed < 4 then typed = typed .. tostring(d) end
+    if screen ~= "typing" then return end
+    typed = typed .. tostring(d)
+    if #typed == 4 then
+        code = typed
+        Link.Join(code)
+        screen, hosted = "joining", false
+    end
 end
 
 function App.OnBackspace()
     if screen == "typing" then typed = typed:sub(1, -2) end
-end
-
-function App.OnEnter()
-    if screen ~= "typing" or #typed ~= 4 then return end
-    code = typed
-    Link.Join(code)
-    screen, hosted = "joining", false
 end
 
 function App.OnCancelKey()
@@ -140,7 +146,7 @@ function App.Text()
     elseif screen == "hosting" then
         return "Code: " .. code .. " - waiting for the goddess player (F9 cancel)"
     elseif screen == "typing" then
-        return "Join: type the code " .. typed .. string.rep("_", 4 - #typed) .. " and press Enter (F9 cancel)"
+        return "Join: type the code " .. typed .. string.rep("_", 4 - #typed) .. " (F9 cancel)"
     elseif screen == "joining" then
         return "Joining " .. code .. "..."
     elseif screen == "notfound" then
@@ -163,6 +169,9 @@ local function Shielded()
 end
 
 function App.Tick()
+    local pressed = keys
+    keys = {}
+    for _, handler in ipairs(pressed) do handler() end
     if screen == "hosting" or screen == "joining" then
         Link.Tick()
         local state = Link.State()
