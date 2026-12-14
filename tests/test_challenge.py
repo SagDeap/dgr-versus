@@ -27,6 +27,18 @@ class ChallengeTest(unittest.TestCase):
             g.value('Challenge.StartNew()')
         self.assertEqual(g.value('Challenge.AtTitle()'), 'true')
 
+    def test_start_refuses_without_a_working_save_guard(self):
+        # BlockSaves only sets a flag; if DGRNet could not install its save guard, starting a run would let the game
+        # write the host's progress over this account's saves (final review)
+        g = self.guest
+        self.to_title()
+        g.lua('DGRNet.BlockSaves(true) DGR_GUARD_READY = DGRNet.SaveGuardReady '
+              'DGRNet.SaveGuardReady = function() return false end')
+        self.addCleanup(self.to_title)
+        self.addCleanup(g.lua, 'DGRNet.SaveGuardReady = DGR_GUARD_READY DGRNet.BlockSaves(false)')
+        self.assertEqual(g.value('Challenge.StartNew()'), 'false')
+        self.assertEqual(g.value('Challenge.AtTitle()'), 'true')
+
     def test_round_trip_title_challenge_title(self):
         g = self.guest
         before = saves.snapshot()

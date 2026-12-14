@@ -56,6 +56,7 @@ namespace dgr::files
         uint64_t g_move_file_w_k32 = 0;
         uint64_t g_replace_file_w_k32 = 0;
         std::vector<std::unique_ptr<PLH::x64Detour>> g_detours;
+        bool g_all_detoured = false; // every target got its detour (install's answer, also on a repeat call)
 
         auto utf8(std::wstring_view text) -> std::string
         {
@@ -496,7 +497,7 @@ namespace dgr::files
     {
         if (!g_detours.empty())
         {
-            return true;
+            return g_all_detoured;
         }
         PWSTR local_low = nullptr;
         if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppDataLow, 0, nullptr, &local_low)))
@@ -550,6 +551,7 @@ namespace dgr::files
             g_detours.push_back(std::move(detour));
         }
         Output::send<LogLevel::Verbose>(STR("[DGRNet] save folder guard: {} detours, {} -> {}\n"), g_detours.size(), g_save_dir, g_shadow_dir);
+        g_all_detoured = all;
         return all;
     }
 

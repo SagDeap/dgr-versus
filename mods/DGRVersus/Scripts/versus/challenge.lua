@@ -50,6 +50,11 @@ function Challenge.StartNew()
     if not (DGRNet and DGRNet.SavesBlocked()) then
         error("Challenge.StartNew: block saves first (DGRNet.BlockSaves(true)), it writes save files")
     end
+    -- BlockSaves only sets a flag: without both of DGRNet's save layers the run would still be written to disk
+    if not DGRNet.SaveGuardReady() then
+        print("[DGRVersus] DGRNet's save guard did not install (see its errors above); no run is started\n")
+        return false
+    end
     local p = Progress()
     if not Challenge.AtTitle() or p == nil then return false end
     p:StartChallengeFromTitle()

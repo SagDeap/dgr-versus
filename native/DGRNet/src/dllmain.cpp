@@ -19,6 +19,10 @@ namespace
     constexpr const char* kVersion = "0.1.0";
     constexpr const char* kUE4SSCommit = "69732ea2";
 
+    // Both save layers went in at startup. BlockSaves only sets a flag, so without them a "blocked" run would still
+    // write the game's saves.
+    bool g_guard_ready = false;
+
     // Steam IDs travel as decimal strings (Lua integers are signed 64-bit); "" from steam_net becomes nil.
     auto set_id(const LuaMadeSimple::Lua& l, const std::string& id) -> int
     {
@@ -56,8 +60,9 @@ class DGRNet : public CppUserModBase
 
     auto on_unreal_init() -> void override
     {
-        dgr::saves::install();
-        dgr::files::install();
+        const bool gate = dgr::saves::install();
+        const bool files = dgr::files::install();
+        g_guard_ready = gate && files;
     }
 
     auto on_lua_start(StringViewType mod_name,
@@ -83,6 +88,10 @@ class DGRNet : public CppUserModBase
         });
         table.add_pair("SavesBlocked", [](const LuaMadeSimple::Lua& l) -> int {
             l.set_bool(dgr::saves::is_blocked());
+            return 1;
+        });
+        table.add_pair("SaveGuardReady", [](const LuaMadeSimple::Lua& l) -> int {
+            l.set_bool(g_guard_ready);
             return 1;
         });
         table.add_pair("BlockedSaves", [](const LuaMadeSimple::Lua& l) -> int {

@@ -242,7 +242,8 @@ local function StartTick()
         Record.Uninstall()
         Record.Install()
         if not Challenge.StartNew() then
-            Match.Stop("could not start a run")
+            Match.Stop(DGRNet.SaveGuardReady() and "could not start a run"
+                or "this copy cannot block saving (see UE4SS.log)")
             return
         end
         match.started, match.toTitle = true, false
