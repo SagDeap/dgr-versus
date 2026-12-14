@@ -3,6 +3,9 @@
 -- until Host or Join, and Tick polls only while a link is open.
 --
 --   PROTOCOL, MOD_VERSION   compared in the handshake (a test may change MOD_VERSION before Join)
+--   LOST_AFTER_S            how long a ready peer may stay silent before the connection counts as lost (a test
+--                           may lower it); each side pings every 2 s, so only a frozen game or a cut connection is
+--                           silent that long. The lobby alone notices a peer that leaves, not one that stops.
 --   GameVersion()           the game's ProjectVersion ("1.0.1"; it does not carry the build number)
 --   Host() -> code          open a lobby tagged with a new code ("1000"-"9999")
 --   Join(code)              look for that lobby and join it
@@ -16,14 +19,16 @@
 --
 -- Handshake: once the peer shows up in the lobby, each side sends hello PROTOCOL MOD_VERSION GameVersion() once;
 -- "ready" when the peer's three values equal ours, else "mismatch" (and nothing else is sent or delivered).
+-- Pings are never delivered either.
 
 local Proto = require("versus.proto")
 
-local Link = { PROTOCOL = 1, MOD_VERSION = "0.0.1" }
+local Link = { PROTOCOL = 1, MOD_VERSION = "0.0.1", LOST_AFTER_S = 15 }
 
 local SEARCH_TIMEOUT_S = 15
 local JOIN_TIMEOUT_S = 15
 local SEARCH_EVERY_S = 1
+local PING_EVERY_S = 2
 
 local state = "idle"
 local err = ""
@@ -31,12 +36,14 @@ local code = nil
 local deadline = 0
 local lastSearch = -math.huge
 local helloSent = false
+local lastHeard, lastPing = 0, -math.huge -- when the peer's last message arrived, when we last pinged
 
 local function Now() return os.clock() end -- MSVC: wall time since the process started
 
 local function Reset(newState)
     state, err, helloSent = newState, "", false
     lastSearch = -math.huge
+    lastHeard, lastPing = Now(), -math.huge
 end
 
 function Link.GameVersion()
@@ -101,8 +108,11 @@ end
 
 local function Receive(messages)
     for _, line in ipairs(DGRNet.Poll()) do
+        lastHeard = Now()
         local kind, fields = Proto.Decode(line)
-        if kind == "hello" then
+        if kind == "ping" then
+            -- only says the peer is there
+        elseif kind == "hello" then
             if state ~= "ready" then
                 local difference = Difference(fields)
                 if difference then
@@ -136,7 +146,16 @@ function Link.Tick()
             state, err = "lost", "connection lost"
             return messages
         end
+        if Now() - lastPing >= PING_EVERY_S then
+            lastPing = Now()
+            DGRNet.Send(Proto.Encode("ping"))
+        end
         Receive(messages)
+        -- read first: after a long frame on our side, the peer's pings are still waiting in the queue
+        if Now() - lastHeard > Link.LOST_AFTER_S then
+            state, err = "lost", "connection lost"
+            return {}
+        end
     end
     return messages
 end

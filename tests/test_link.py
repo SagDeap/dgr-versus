@@ -1,3 +1,4 @@
+import time
 import unittest
 
 from tests import harness
@@ -54,6 +55,27 @@ class LinkTest(unittest.TestCase):
             self.assertIn('0.0.1', error)
             self.assertIn('0.0.0-test', error)
             self.assertEqual(g.value('Link.Send("act", 1, "glass 2")'), 'false')
+
+    def test_quiet_link_stays_ready(self):
+        # no match messages for longer than the silence limit: the pings keep it alive and are never delivered
+        self.connect()
+        for g in (self.host, self.guest):
+            g.lua('Link.LOST_AFTER_S = 4')
+        deadline = time.time() + 7
+        while time.time() < deadline:
+            for g in (self.host, self.guest):
+                g.lua('LinkInbox()')
+            time.sleep(0.3)
+        for g in (self.host, self.guest):
+            self.assertEqual(g.value('Link.State()'), 'ready', g.persona)
+            self.assertEqual(g.value('#INBOX'), '0', g.persona)
+
+    def test_silent_peer_is_lost(self):
+        # a frozen game or a cut connection leaves the lobby as it was; the silence tells
+        self.connect()
+        self.host.lua('Link.LOST_AFTER_S = 4')
+        harness.tick_until([self.host], 'LinkInbox()', 'Link.State() == "lost"', 10)
+        self.assertEqual(self.host.value('Link.Error()'), 'connection lost')
 
     def test_peer_leaving_is_lost(self):
         self.connect()
