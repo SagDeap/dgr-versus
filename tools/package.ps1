@@ -43,7 +43,10 @@ foreach ($key in "ConsoleEnabled", "GuiConsoleEnabled", "GuiConsoleVisible", "En
 Copy-Item (Join-Path $project "mods\DGRVersus") $mods -Recurse
 New-Item -ItemType Directory -Force (Join-Path $mods "DGRNet\dlls") | Out-Null
 Copy-Item $net.FullName (Join-Path $mods "DGRNet\dlls\main.dll")
-foreach ($mod in "DGRVersus", "DGRNet") { New-Item (Join-Path $mods "$mod\enabled.txt") -ItemType File | Out-Null }
+foreach ($mod in "DGRVersus", "DGRNet") {
+    New-Item (Join-Path $mods "$mod\enabled.txt") -ItemType File | Out-Null
+    Copy-Item (Join-Path $project "LICENSE") (Join-Path $mods "$mod\LICENSE")  # GPL v3 goes with the binaries
+}
 
 # entries named with "/", as zip tools expect (the .NET Framework's CreateFromDirectory may write "\")
 $zip = Join-Path $dist "DGRVersus-$version.zip"

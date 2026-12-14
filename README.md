@@ -73,6 +73,10 @@ python -m unittest tests.test_package
 
 This builds `dist/DGRVersus-<version>.zip` in the game folder's layout: UE4SS with settings for players (no debug console, no hot reload), `DGRNet` and `DGRVersus`, without the development mods and without a `mods.txt`. It bundles our `UE4SS.dll` build, the one `DGRNet` was tested with; `-StockUE4SS` bundles the release's own DLL instead (see "UE4SS for the release" in [docs/findings/phase0.md](docs/findings/phase0.md)).
 
+## License
+
+DGR Versus, DGRNet and the tools and tests in this repository are licensed under the GNU General Public License v3.0, see [LICENSE](LICENSE). UE4SS, which the release archive includes, keeps its own MIT license.
+
 ## Credits
 
 - [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) (MIT license), which the mod is built on and ships with.

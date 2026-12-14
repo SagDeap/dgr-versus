@@ -36,6 +36,13 @@ class PackageTest(unittest.TestCase):
         bundled = zipfile.ZipFile(DIST).read(WIN64 + 'ue4ss/UE4SS.dll')
         self.assertEqual(hashlib.sha256(bundled).hexdigest(), hashlib.sha256(ours.read_bytes()).hexdigest())
 
+    def test_our_mods_carry_their_license(self):
+        # GPL v3: the license text goes with the binaries
+        license_text = (harness.ROOT / 'LICENSE').read_bytes()
+        zip = zipfile.ZipFile(DIST)
+        for mod in ('DGRVersus', 'DGRNet'):
+            self.assertEqual(zip.read(MODS + mod + '/LICENSE'), license_text, mod)
+
     def test_players_get_no_debug_console(self):
         settings = zipfile.ZipFile(DIST).read(WIN64 + 'ue4ss/UE4SS-settings.ini').decode('utf-8')
         for key in ('ConsoleEnabled', 'GuiConsoleEnabled', 'GuiConsoleVisible'):
