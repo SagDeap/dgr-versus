@@ -1,0 +1,92 @@
+import unittest
+
+from tests import harness
+from tests.harness import saves
+from tests.test_match import MODULES
+
+# main.lua's 100 ms loop as the tests run it in each copy; an error stops it and is kept in APP_ERROR
+APP_LOOP = '''APP_LOOP_ON, APP_ERROR = true, nil
+if not APP_LOOP_RUNNING then
+    APP_LOOP_RUNNING = true
+    LoopInGameThreadWithDelay(100, function()
+        if not APP_LOOP_ON then APP_LOOP_RUNNING = false return true end
+        local ok, err = pcall(App.Tick)
+        if not ok then APP_ERROR, APP_LOOP_ON, APP_LOOP_RUNNING = tostring(err), false, false return true end
+        return false
+    end)
+end'''
+
+
+def load_app(test, game) -> None:
+    for m in MODULES + ('overlay', 'app'):
+        harness.load(game, m)
+    test.addCleanup(game.lua, 'APP_LOOP_ON = false Match.End() Overlay.Hide()')
+
+
+class AppTest(unittest.TestCase):
+    """The keys and texts two players use to meet and play (F7 host, F8 + code + Enter join, F9, J/K/L)."""
+
+    def setUp(self):
+        self.before = saves.snapshot()
+        self.host, self.guest = harness.bench()
+        for g in (self.host, self.guest):
+            load_app(self, g)
+            if g.value('Challenge.AtTitle()') != 'true':
+                g.lua('Challenge.ToTitle()')
+        for g in (self.host, self.guest):
+            harness.wait_for(g, 'Challenge.AtTitle()', 'true', 90)
+            g.lua(APP_LOOP)
+
+    def meet_by_keys(self):
+        """F7 on the host; F8, the code's digits and Enter on the guest; both reach a bout."""
+        self.assertEqual(self.host.value('App.Text()'), 'DGR Versus 0.0.1: F7 host a match, F8 join by code')
+        self.host.lua('App.OnHostKey()')
+        code = self.host.value('App.Status().code')
+        self.assertRegex(code, r'^[1-9][0-9]{3}$')
+        self.assertEqual(self.host.value('App.Text()'), f'Code: {code} - waiting for the goddess player (F9 cancel)')
+        self.guest.lua('App.OnJoinKey()')
+        self.guest.lua(f'App.OnDigit({code[0]}) App.OnDigit({code[1]})')
+        self.assertEqual(self.guest.value('App.Text()'),
+                         f'Join: type the code {code[:2]}__ and press Enter (F9 cancel)')
+        self.guest.lua(f'App.OnDigit({code[2]}) App.OnDigit({code[3]}) App.OnEnter()')
+        for g in (self.host, self.guest):
+            harness.wait_for(g, 'APP_ERROR == nil and Match.Status().phase', 'bout', 90)
+
+    def test_keys_host_and_join_reach_a_bout(self):
+        self.meet_by_keys()
+        self.assertTrue(self.guest.value('App.Text()').startswith('You are the goddess - bout 1'),
+                        self.guest.value('App.Text()'))
+        self.assertTrue(self.host.value('App.Text()').startswith('You are the human - bout 1'),
+                        self.host.value('App.Text()'))
+        # F9 stops the match in both copies; F9 again puts it away
+        self.host.lua('App.OnCancelKey()')
+        for g in (self.host, self.guest):
+            harness.wait_for(g, 'Match.Status().phase', 'stopped', 15)
+            self.assertTrue(g.value('App.Text()').startswith('Match stopped: the human player left.'))
+            g.lua('App.OnCancelKey()')
+            self.assertEqual(g.value('Link.State()'), 'idle')
+        saves.assert_saves_unchanged(self.before)
+
+    def test_glass_key_outside_her_turn_is_ignored(self):
+        self.meet_by_keys()
+        # the host's human does nothing yet, so her turn cannot have come
+        self.assertEqual(self.guest.value('App.OnGlassKey(2)'), 'false')
+        self.assertNotEqual(self.guest.value('Goddess.LastResult()'), 'queued')
+        saves.assert_saves_unchanged(self.before)
+
+
+class AppOutsideTitleTest(harness.BoutTestCase):
+    """F7 / F8 in a running bout do nothing but say so."""
+
+    def test_keys_outside_title_are_ignored(self):
+        g = self.guest
+        load_app(self, g)
+        g.lua('App.OnHostKey()')
+        self.assertEqual(g.value('Link.State()'), 'idle')
+        self.assertEqual(g.value('App.Text()'), 'F7 / F8 work only from the title screen')
+        g.lua('App.OnJoinKey()')
+        self.assertEqual(g.value('App.Status().screen'), 'idle')
+
+
+if __name__ == '__main__':
+    unittest.main()

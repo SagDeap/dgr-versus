@@ -1,28 +1,27 @@
--- DGRVersus: hotseat prototype. A second human picks the goddess's glass with J / K / L
--- (left / center / right). Without a pick her own AI decides, as usual.
---
--- How it works (versus/goddess.lua): when her pick starts, the other free glasses briefly count as taken, so her
--- own AI picks P2's glass: her hand, the glass's look and the turn all follow the game's own path.
+-- DGR Versus 0.0.1: a match for two players over Steam, one plays the human and the other picks the goddess's
+-- glasses. At the title screen F7 hosts a match (and shows its code), F8 joins one by its code (digits, Enter);
+-- F9 cancels or leaves; J / K / L take the left / center / right glass on the goddess's turn. Nothing else runs
+-- until a key is pressed (versus/app.lua).
 
-local Goddess = require("versus.goddess")
+local App = require("versus.app")
 
-local LOG_PATH = [[C:\Users\<user>\Documents\multi_fix\logs\match.log]]
-local SLOT_NAMES = { "left", "center", "right" }
+RegisterKeyBind(Key.F7, App.OnHostKey)
+RegisterKeyBind(Key.F8, App.OnJoinKey)
+RegisterKeyBind(Key.F9, App.OnCancelKey)
+RegisterKeyBind(Key.BACKSPACE, App.OnBackspace)
+RegisterKeyBind(Key.RETURN, App.OnEnter)
 
-local function Log(msg)
-    local line = os.date("%H:%M:%S") .. " VS " .. msg
-    print("[DGRVersus] " .. line .. "\n")
-    local f = io.open(LOG_PATH, "ab")
-    if f then f:write(line .. "\n"); f:close() end
+local DIGITS = { "ZERO", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE" }
+for d, name in ipairs(DIGITS) do
+    RegisterKeyBind(Key[name], function() App.OnDigit(d - 1) end)
+    RegisterKeyBind(Key["NUM_" .. name], function() App.OnDigit(d - 1) end)
 end
-
-Goddess.Install()
 
 for slot, key in ipairs({ Key.J, Key.K, Key.L }) do
-    RegisterKeyBind(key, function()
-        Log("last pick: " .. Goddess.LastResult() .. "; P2 picks the " .. SLOT_NAMES[slot] .. " glass for the goddess")
-        Goddess.QueueGlass(slot)
-    end)
+    RegisterKeyBind(key, function() App.OnGlassKey(slot) end)
 end
 
-Log("versus prototype ready: J / K / L = the goddess takes the left / center / right glass")
+LoopInGameThreadWithDelay(100, function()
+    App.Tick()
+    return false
+end)
