@@ -67,6 +67,24 @@ class ActionsTest(harness.BoutTestCase):
             g.lua('Actions.SelectGlass(1)')
             time.sleep(0.5)
 
+    def test_advance_leaves_a_played_trick_alone(self):
+        g = self.guest
+        # a played trick's "Назад" button is a skip button too (BCS_SkipButton); clicking it takes the trick back
+        progress = 'FindFirstOf("BCS_PlayerProgressSubsystem")'
+        trick1 = 'StaticFindObject("/Game/Bacchus/Gameplay/MainGame/SkillItem/DA_SkillItemV2_0001.DA_SkillItemV2_0001")'
+        g.lua(f'{progress}:AddCurrentSkillItemAllowOverLimit({trick1})')
+        g.lua(f'{MAIN}.Player.DrinkerStatus:SetCurrentAlcohol(5, false)')  # trick 1 needs some alcohol
+        hand_shown = 'Actions.State() == "SelectTrickCard" and FindFirstOf("WB_MainGame_BeforeStart_V2_C"):IsVisible()'
+        self.assertTrue(harness.drive_until(g, hand_shown, 120))
+        self.assertEqual(g.value('Actions.TrickTargetPending()'), 'false')
+        self.assertEqual(g.value('Actions.PlayTrick(1)'), 'true')
+        harness.wait_for(g, 'Actions.TrickTargetPending()', 'true', 10)
+        for _ in range(5):
+            g.lua('Actions.Advance()')
+            time.sleep(0.3)
+        self.assertEqual(g.value('Actions.TrickTargetPending()'), 'true', 'Advance took the played trick back')
+        self.assertEqual(g.value('Actions.SelectGlass(2)'), 'true')
+
     def test_usable_tricks_follow_the_game_check(self):
         g = self.guest
         # trick 3 needs some alcohol first: on the first turn its card looks selectable, but the game ignores a press

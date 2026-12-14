@@ -8,8 +8,11 @@
 --   PlayTrick(id)         SelectTrickCard: press the hand card whose SkillItemID is id
 --   SkipTrick()           SelectTrickCard: no (more) tricks this turn (right hand)
 --   DiscardTrick(id)      DrawCard with a full hand: mark a hand card with that SkillItemID for discarding
+--   UndiscardTrick(id)    DrawCard with a full hand: unmark a marked card with that SkillItemID
 --   ConfirmDiscard()      DrawCard with a full hand: discard the marked cards once enough are marked
 --   SelectGlass(slot)     pick glass 1/2/3 = left/center/right from the player's seat; also a trick's glass target
+--   TrickTargetPending()  SelectTrickCard: a played trick waits for SelectGlass to give it its glass
+--   CancelTrick()         SelectTrickCard: take that trick back instead ("Назад")
 --   RuleAccept()          SuggestChangeRules: accept the goddess's rule (right hand)
 --   RuleChange()          SuggestChangeRules: pay to refuse it (left hand)
 --   Advance()             not a decision: fast-forwards dialogue scripts, confirms tutorials, skips trick movies
@@ -30,6 +33,7 @@ local CHOICE_LEFT = "BndEvt__WB_Choise_NavButtonLeft_K2Node_ComponentBoundEvent_
 local HAND = "WB_MainGame_BeforeStart_V2_C"
 local GLASS_GETTERS = { "GetGlassLeft", "GetGlassCenter", "GetGlassRight" }
 local RETRY_SECONDS = 5
+local TRICK_CANCEL = "WB_Common_TrickCancelButton_C"
 
 local pressed = {} -- widget or state name -> os.time() of our last press, so polling callers press once
 
@@ -156,22 +160,26 @@ local function DiscardHand()
     return hand
 end
 
-function Actions.DiscardTrick(skillItemId)
+-- What a click on a card does in discard mode: toggles it in the selection and redraws the hand. `marked` picks a
+-- card with that SkillItemID that is (true) or is not (false) marked yet.
+local function ToggleDiscard(skillItemId, marked)
     local hand = DiscardHand()
     if hand == nil then return false end
     local selection = hand.DiscardSelection
     local card
     selection.AvailableItems:ForEach(function(_, e)
         local item = e:get()
-        if card == nil and Valid(item) and item.SkillItemID == skillItemId and not selection:IsSelected(item) then
+        if card == nil and Valid(item) and item.SkillItemID == skillItemId and selection:IsSelected(item) == marked then
             card = CardFor(item)
         end
     end)
     if card == nil then return false end
-    -- what a click on the card does in discard mode: toggles it in the selection and redraws the hand
     hand:HandleDiscardCardSelected(card)
     return true
 end
+
+function Actions.DiscardTrick(skillItemId) return ToggleDiscard(skillItemId, false) end
+function Actions.UndiscardTrick(skillItemId) return ToggleDiscard(skillItemId, true) end
 
 function Actions.ConfirmDiscard()
     local hand = DiscardHand()
@@ -208,11 +216,27 @@ function Actions.GlassPickable()
     return Actions.State() == "SelectGlassPlayer" and SelectionOpen()
 end
 
+-- A played trick waits for its glass: its "Назад" button shows. (Glasses can be selectable in SelectTrickCard before
+-- any trick is pressed too, and a glass selected then is marked as the player's without counting for anything.)
+function Actions.TrickTargetPending()
+    local m = Main()
+    if m == nil or Actions.State() ~= "SelectTrickCard" then return false end
+    local cancel = m.TrickCancelButton
+    return Valid(cancel) and cancel:IsVisible() and SelectionOpen()
+end
+
+function Actions.CancelTrick()
+    if not Actions.TrickTargetPending() then return false end
+    local cancel = Main().TrickCancelButton
+    return Once(cancel:GetFullName(), function() cancel:HandleButtonClicked() end)
+end
+
 function Actions.SelectGlass(slot)
     local m = Main()
     local getter = GLASS_GETTERS[slot]
     if m == nil or getter == nil or not Valid(m.GlassPlacementHandler) then return false end
     if not SelectionOpen() then return false end
+    if Actions.State() == "SelectTrickCard" and not Actions.TrickTargetPending() then return false end
     local glass = m.GlassPlacementHandler[getter](m.GlassPlacementHandler)
     if not Valid(glass) or Valid(glass.SelectedBy) then return false end
     -- Selection stays enabled while the pick animation plays, so one SelectGlassPlayer would take a second glass.
@@ -246,7 +270,8 @@ function Actions.Advance()
         end)
     end
     for _, skip in ipairs(FindAllOf("BCS_SkipButton") or {}) do
-        if Valid(skip) and skip:IsVisible() then
+        -- a played trick's "Назад" is a skip button too: clicking it would take the trick back
+        if Valid(skip) and skip:IsVisible() and skip:GetClass():GetFName():ToString() ~= TRICK_CANCEL then
             if Once(skip:GetFullName(), function() skip:HandleButtonClicked() end) then done = done + 1 end
         end
     end
