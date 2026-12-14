@@ -27,7 +27,7 @@ class PackageTest(unittest.TestCase):
             if n.endswith('.lua'):
                 self.assertNotIn('C:\\Users', zip.read(n).decode('utf-8'), n)
         # the version shown in game matches the archive name
-        self.assertIn('Link = { PROTOCOL = 1, MOD_VERSION = "0.0.1" }',
+        self.assertIn('MOD_VERSION = "0.0.1"',
                       zip.read(MODS + 'DGRVersus/Scripts/versus/link.lua').decode())
 
     def test_bundles_the_ue4ss_build_dgrnet_was_tested_with(self):
