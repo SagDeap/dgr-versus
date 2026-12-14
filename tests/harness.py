@@ -1,5 +1,6 @@
 """Test harness: talks to the running game copies through the DGRBridge mod."""
 import json
+import os
 import pathlib
 import re
 import sys
@@ -58,9 +59,11 @@ def wait_for(game: Game, expr: str, expected: str, timeout: float) -> None:
 
 
 def bench() -> tuple[Game, Game]:
-    """(host, guest) as configured in tests/bench.json."""
+    """(host, guest) as configured in tests/bench.json; DGR_BENCH_SWAP=1 swaps them (the account with less progress
+    as host drinks to a bust sooner, so its bouts are shorter)."""
     cfg = json.loads((ROOT / 'tests' / 'bench.json').read_text(encoding='utf-8'))
-    return Game(cfg['host']), Game(cfg['guest'])
+    host, guest = Game(cfg['host']), Game(cfg['guest'])
+    return (guest, host) if os.environ.get('DGR_BENCH_SWAP') == '1' else (host, guest)
 
 
 BUSTS = {'BustPlayer': 'bust_player', 'BustBartender': 'bust_bartender', 'BustBoth': 'bust_both'}
