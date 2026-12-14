@@ -27,6 +27,12 @@ foreach ($mod in Get-ChildItem (Join-Path $project "mods") -Directory) {
     "deployed $($mod.Name)"
 }
 
+# The development mods write into this project's folder (the bridge's files, the match log); it is not in the
+# repository, so they read it from here
+foreach ($mod in "DGRBridge", "DGRMatchLog") {
+    [IO.File]::WriteAllText((Join-Path $gameMods "$mod\Scripts\project_path.lua"), "return [[$project\]]`n")
+}
+
 if ($Native) {
     if (Get-Process "PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping" -ErrorAction SilentlyContinue) {
         throw "close every game copy first: UE4SS.dll and C++ mods are locked while the game runs"

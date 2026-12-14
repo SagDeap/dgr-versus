@@ -22,3 +22,6 @@ __pycache__/
 
 # Release archives (tools/package.ps1)
 dist/
+
+# The bench's Steam profile names (copy tests/bench.example.json)
+tests/bench.json

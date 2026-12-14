@@ -52,17 +52,19 @@ Install the UE4SS release v4.0.0-40-g69732ea2 into the game and unpack the same 
 - `tools/deploy_mods.ps1` copies the Lua mods into the game's UE4SS `Mods` folder and enables them.
 - `tools/deploy_mods.ps1 -Native` also installs `DGRNet` and our `UE4SS.dll` build. Close every copy of the game first. The original `UE4SS.dll` is kept in `tools/_backup`.
 
-The scripts assume the default Steam library path, and the development mods and `tools/saves.py` have this machine's paths written in them. Adjust them for yours.
+The scripts assume the default Steam library path. `tools/deploy_mods.ps1` also tells the development mods where this project folder is, because the bridge and the match log write into it.
 
 ## Tests
 
-Most tests need the bench: two copies of the game running on one PC, the normal one and a second one in Sandboxie Plus (box `DefaultBox`) under another Steam account, both with the development mods installed. `tests/bench.json` names the two accounts' Steam profile names (host and guest), and `DGR_BENCH_SWAP=1` swaps them.
+Most tests need the bench: two copies of the game running on one PC, the normal one and a second one in Sandboxie Plus (box `DefaultBox`, in its default folder `C:/Sandbox/<Windows user>/DefaultBox`) under another Steam account, both with the development mods installed. The box needs direct access to this project folder (in Sandboxie Plus: the box's options, Resource Access, Files, Open Access), so that both copies can use the bridge.
+
+Copy `tests/bench.example.json` to `tests/bench.json`, which stays out of git, and put in the Steam profile names of the two copies. `DGR_BENCH_SWAP=1` swaps host and guest.
 
 ```
 python -m unittest discover -s tests -t .
 ```
 
-Tests that play bouts block saving and check at the end that both accounts' save files are unchanged (`tools/saves.py`). `tests/test_package.py` and `tests/test_lua_rules.py` do not need the game.
+Tests that play bouts block saving and check at the end that both accounts' save files are unchanged (`tools/saves.py`). `tests/test_package.py`, `tests/test_lua_rules.py` and `tests/test_repo.py` do not need the game.
 
 ## Packaging
 

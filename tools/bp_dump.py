@@ -1,7 +1,7 @@
 """Reads a Blueprint function's bytecode out of a running game copy and prints it as text.
 
     python tools/bp_dump.py <persona> <function path> [<function path> ...]
-    e.g. python tools/bp_dump.py <guest> /Game/Bacchus/Gameplay/Character/Fam/Ability/GA_Fam_SelectGlass.GA_Fam_SelectGlass_C:Select
+    e.g. python tools/bp_dump.py <persona> /Game/Bacchus/Gameplay/Character/Fam/Ability/GA_Fam_SelectGlass.GA_Fam_SelectGlass_C:Select
 
 The bytes come from DGRNet.ScriptHex (no pointer is followed in the game); references inside them (functions,
 properties, objects) are raw pointers in memory, named by DGRNet.NameAt, which checks each address before reading

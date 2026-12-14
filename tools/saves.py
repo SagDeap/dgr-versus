@@ -11,6 +11,7 @@ Usage:
 """
 import datetime
 import hashlib
+import os
 import pathlib
 import shutil
 import subprocess
@@ -20,7 +21,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 _REL = pathlib.Path('AppData/LocalLow/AllianceArts/PUKEY_GODDESS_SHOT_TRICK')
 SAVE_DIRS: dict[str, pathlib.Path] = {
     'host': pathlib.Path.home() / _REL,
-    'sandbox': pathlib.Path(r'C:\Sandbox\<user>\DefaultBox\user\current') / _REL,
+    # Sandboxie Plus keeps a box's files in C:\Sandbox\<Windows user>\<box> by default
+    'sandbox': pathlib.Path('C:/Sandbox') / os.environ.get('USERNAME', '') / 'DefaultBox/user/current' / _REL,
 }
 GAME_PROCESS = 'PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe'
 

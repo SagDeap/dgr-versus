@@ -6,7 +6,8 @@
 -- passes to out(...) lands in <name>.out.txt followed by "--done #<id>--".
 -- Globals assigned by snippets persist between calls (shared env).
 
-local BRIDGE_ROOT = [[C:\Users\<user>\Documents\multi_fix\bridge\]]
+-- this project's folder: tools/deploy_mods.ps1 writes it into Scripts\project_path.lua next to this file
+local BRIDGE_ROOT = require("project_path") .. [[bridge\]]
 local ALIVE_EVERY_TICKS = 8 -- 8 x 250 ms = 2 s
 
 local function ReadAll(path)

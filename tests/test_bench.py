@@ -15,7 +15,7 @@ class BenchTest(unittest.TestCase):
 
     def test_each_instance_reports_own_persona(self):
         expr = 'FindFirstOf("PlayerState"):GetPlayerName():ToString()'
-        self.assertEqual(self.host.value(expr), '<host>')
+        self.assertEqual(self.host.value(expr), self.host.persona)
         self.assertEqual(self.guest.value(expr), self.guest.persona)
 
     def test_globals_are_isolated(self):

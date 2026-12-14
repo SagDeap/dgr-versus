@@ -61,7 +61,11 @@ def wait_for(game: Game, expr: str, expected: str, timeout: float) -> None:
 def bench() -> tuple[Game, Game]:
     """(host, guest) as configured in tests/bench.json; DGR_BENCH_SWAP=1 swaps them (the account with less progress
     as host drinks to a bust sooner, so its bouts are shorter)."""
-    cfg = json.loads((ROOT / 'tests' / 'bench.json').read_text(encoding='utf-8'))
+    path = ROOT / 'tests' / 'bench.json'
+    if not path.exists():
+        raise FileNotFoundError(f'{path} is missing: copy tests/bench.example.json there and put in the Steam profile '
+                                'names of the two copies (host: the normal one, guest: the Sandboxie one)')
+    cfg = json.loads(path.read_text(encoding='utf-8'))
     host, guest = Game(cfg['host']), Game(cfg['guest'])
     return (guest, host) if os.environ.get('DGR_BENCH_SWAP') == '1' else (host, guest)
 

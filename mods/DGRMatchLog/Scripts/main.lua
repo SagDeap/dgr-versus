@@ -4,7 +4,8 @@
 if DGR_MATCHLOG_LOADED then return end
 DGR_MATCHLOG_LOADED = true
 
-local LOG_PATH = [[C:\Users\<user>\Documents\multi_fix\logs\match.log]]
+-- this project's folder: tools/deploy_mods.ps1 writes it into Scripts\project_path.lua next to this file
+local LOG_PATH = require("project_path") .. [[logs\match.log]]
 
 local function Log(msg)
     local line = string.format("%s %s", os.date("%H:%M:%S"), msg)

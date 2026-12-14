@@ -5,8 +5,8 @@ Each copy is addressed by its Steam profile name (persona); its files live in br
 
 Usage:
     python tools/bridge.py --list
-    python tools/bridge.py --to <host> "out(1 + 1)"
-    python tools/bridge.py --to <host> -f snippet.lua
+    python tools/bridge.py --to <persona> "out(1 + 1)"
+    python tools/bridge.py --to <persona> -f snippet.lua
 """
 import argparse
 import json

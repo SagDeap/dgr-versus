@@ -31,11 +31,11 @@ Never seen in an endless bout: the coin flip (`CoinFlip`, `bWonCoinFlip`), which
 
 ## The mirror and the starting state
 
-`MirrorTest.test_same_seeds_same_bout`: both copies (the host `<host>` and the guest) with saves blocked, `Force.Install(4242)`, a new run, autopilot for up to 6 turns; the histories of the random points matched. After the task 7 correction both copies give the goddess the same glass every turn (`Goddess.QueueGlass(3)`). Then three turns matched in full, but the first rule did not: the same draw gave rule 14 on the host and rule 4 on the guest. **The goddess's rule set also comes from the account's progress** and must go into the start snapshot too; for now the test compares the bout up to the first rule.
+`MirrorTest.test_same_seeds_same_bout`: both copies (the host and the guest) with saves blocked, `Force.Install(4242)`, a new run, autopilot for up to 6 turns; the histories of the random points matched. After the task 7 correction both copies give the goddess the same glass every turn (`Goddess.QueueGlass(3)`). Then three turns matched in full, but the first rule did not: the same draw gave rule 14 on the host and rule 4 on the guest. **The goddess's rule set also comes from the account's progress** and must go into the start snapshot too; for now the test compares the bout up to the first rule.
 
 **A new run takes data from the account's progress** (spike 4's question is closed: yes, it inherits):
 
-| | host `<host>` | guest |
+| | host | guest |
 |---|---|---|
 | Drink pool (`DrinkDeckOptionMap`) | strong 20, 80, 90, 110, 100; weak 10, 60, 50, 70, 120 | 20; 10 |
 | Coins | 999 | 481 |
@@ -53,7 +53,7 @@ A "play every trick" policy looped forever: a trick waiting for a target glass s
 
 A new endless run is built from the account's progress, and the bench's two accounts start it very differently (a fresh run, `StartNew` with saves blocked):
 
-| Field | `<host>` (host) | `<guest>` (guest) | How it is set |
+| Field | host | guest | How it is set |
 |---|---|---|---|
 | `PP.CurrentGameLevel` / `CurrentRound` / `ClearedRound` / `CurrentLevelWinCount` | 3 / 16 / 15 / 9 | 5 / 1 / 0 / 0 | property |
 | `PP.CurrentLP` / `CurrentMaxLP` / `CurrentPlayerLevel` | 1 / 3 / 13 | 0 / 0 / 1 | property |
