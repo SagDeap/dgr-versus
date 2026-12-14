@@ -60,6 +60,8 @@
 | `PP.CurrentAlcoholMax` / `PersistentAlcoholMaxBonus` / `CurrentRunAlcoholConsumed` | 27 / −13 / 44 | 15 / 0 / 0 | свойство |
 | `PP.BaseHandLimit` (`GetHandLimit`) / `InitialActiveTrickCount` | 5 (7) / 1 | 2 (2) / 0 | свойство |
 | `PP.CurrentSoulCapacity` / `CurrentSoulVariety` | 5 / 10 | 3 / 7 | свойство |
+| Души `BCS_SoulSubsystem.AcquiredSoulCounts` (бонусы: `GetHandLimitBonus` / `GetFreeChangeCount` / `GetPassiveAlcoholMaxBonus`) | 41 вид (+2 / 3 / +40) | нет (0 / 0 / 0) | `DebugClearAll` + `DebugSetSoulAcquiredCount` |
+| Ключевые предметы `BCS_SoulSubsystem.OwnedKeyItemIDs` | `KEY_SILVER`, `KEY_GOLD`, `KEY_GODDESS_FRAGMENT` | нет | свойство (`GrantKeyItem` на старте забега ничего не делает) |
 | Монеты | 999 | 300 | `SetCoin` |
 | `PP.UnlockedSkillItems` | 1–10, 101–104 | 1–3 | массив ассетов `DA_SkillItemV2_%04d` |
 | `PP.UnlockedDrinks`, варианты колоды | 10 напитков | 2 | массив ассетов `DA_Drink_%04d`; `Force.SetDrinkOptions` |
@@ -69,4 +71,5 @@
 
 - Пул правил богини (`SelectRandomFamSkillItem()` без параметров) отдельного поля не требует: после переноса прогресса выбор правила у гостя совпал с хостом («rule 2» в обеих копиях).
 - **Проверено:** `MirrorTest` играет бой до перебора; история всех точек случайности совпадает целиком (правила включительно), исход боя тоже — два прогона подряд.
+- Лимит руки 7 у хоста — это `BaseHandLimit` 5 плюс бонус душ (+2), а не поле прогресса: без душ гость с той же рукой из 6 карт ждёт сброса, а хост идёт дальше (бой расходится на втором ходу). Души дают и бесплатные смены правила (3), и прибавку к максимуму алкоголя (+40).
 - Не переносятся (на бой не влияют или не проверено): `CurrentTotalXP`, `CurrentEachRoundWinCounts`, `SeenSkillRanks`, `MainGameSubsystem.bLevelAdvancedOnThisStart`.

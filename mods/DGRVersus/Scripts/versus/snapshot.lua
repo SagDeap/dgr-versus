@@ -8,8 +8,9 @@
 --
 -- Which keys (docs/findings/random-points.md, "Стартовый снимок"): two accounts differ in the progress a run is
 -- built from (level and round, coins, hand limit, souls, unlocked drinks and tricks, trick ranks, the starting
--- hand) and in what the start derived from it (the drink options, both drinkers' alcohol). Progress values are
--- written as properties (no delegates fire); derived ones through the game's setters.
+-- hand), in the acquired souls and key items whose bonuses the run reads all along (hand limit, free rule changes,
+-- alcohol max) and in what the start derived from it (the drink options, both drinkers' alcohol). Progress values
+-- and key items are written as properties (no delegates fire); souls and derived values through the game's setters.
 
 local Force = require("versus.force")
 
@@ -21,6 +22,14 @@ local DRINK_ASSET = "/Game/Bacchus/Gameplay/MainGame/Drink/DA_Drink_%04d.DA_Drin
 local function Valid(o) return o ~= nil and o:IsValid() end
 local function Progress() return FindFirstOf("BCS_PlayerProgressSubsystem") end
 local function Main() return FindFirstOf("BCS_MainGameSubsystem") end
+local function Souls() return FindFirstOf("BCS_SoulSubsystem") end
+
+local function OwnedKeys()
+    local keys = {}
+    Souls().OwnedKeyItemIDs:ForEach(function(_, e) keys[#keys + 1] = e:get():ToString() end)
+    table.sort(keys)
+    return keys
+end
 
 local function Asset(pattern, id)
     local a = StaticFindObject(string.format(pattern, id, id))
@@ -75,8 +84,32 @@ local function Alcohol(who)
     }
 end
 
--- In the order Apply sets them: progress first, what the start derived from it last.
+-- In the order Apply sets them: souls and key items first (a change makes the game recompute bonuses into the
+-- progress), then progress, what the start derived from it last.
 local FIELDS = {
+    -- "SoulID:count" in id order
+    { "souls", {
+        get = function()
+            local souls = {}
+            Souls().AcquiredSoulCounts:ForEach(function(k, v) souls[#souls + 1] = k:get():ToString() .. ":" .. v:get() end)
+            table.sort(souls)
+            return table.concat(souls, ",")
+        end,
+        set = function(v)
+            local s = Souls()
+            s:DebugClearAll() -- drops the key items too; "keys" comes next
+            for id, count in v:gmatch("([^:,]+):(%d+)") do s:DebugSetSoulAcquiredCount(FName(id), tonumber(count)) end
+        end,
+    } },
+    -- written as a property: GrantKeyItem does nothing while the run is still starting
+    { "keys", {
+        get = function() return table.concat(OwnedKeys(), ",") end,
+        set = function(v)
+            local owned = Souls().OwnedKeyItemIDs
+            owned:Empty()
+            for id in v:gmatch("[^,]+") do owned[#owned + 1] = FName(id) end
+        end,
+    } },
     { "level", ProgressInt("CurrentGameLevel") },
     { "round", ProgressInt("CurrentRound") },
     { "cleared", ProgressInt("ClearedRound") },
