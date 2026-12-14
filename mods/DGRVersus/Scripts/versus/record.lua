@@ -13,7 +13,9 @@
 -- the bottle state's Accept / Reroll, the rule state's Accept and PayFamRuleChangeCost, the trick state's
 -- OnSelected_Card (it runs only for a trick the game accepts), OnTrickUseCanceled (the trick taken back with
 -- "Назад") and its end ("skip": no more tricks this turn, also when the hand had none to offer), BCS_Glass:Select by the player (a trick's target in SelectTrickCard, the turn's
--- glass in SelectGlassPlayer; the slot is read in the pre-callback, before the glass leaves the board) and the
+-- glass in SelectGlassPlayer; the slot is read in the pre-callback, before the glass leaves the board; a trick's
+-- glass takes a click about 130 ms before its "Назад" shows, so any glass the player selects after a trick and before
+-- its target, "cancel" or "skip" is that trick's target) and the
 -- hand's discard toggle and accepted confirm. Blueprint classes load on first use, so a hook that cannot be set yet
 -- is set when the class's first object appears. Calls made by Actions count too.
 
@@ -31,6 +33,7 @@ local installed = false
 local hooks = {}       -- path -> { pre id, post id }
 local waiting = {}     -- class path -> true once NotifyOnNewObject watches it (cannot be undone in UE4SS)
 local actions = {}
+local targetDue = false -- a trick was played and has not had its target, been taken back or ended yet
 
 local function Valid(o) return o ~= nil and o:IsValid() end
 
@@ -59,8 +62,12 @@ local function OnGlassSelect(self, selector)
     local state = Actions.State()
     local slot = Slot(self:get())
     if slot == nil then return end
-    if state == "SelectTrickCard" and Actions.TrickTargetPending() then Add("target " .. slot)
-    elseif state == "SelectGlassPlayer" then Add("glass " .. slot) end
+    if state == "SelectTrickCard" and (targetDue or Actions.TrickTargetPending()) then
+        targetDue = false
+        Add("target " .. slot)
+    elseif state == "SelectGlassPlayer" then
+        Add("glass " .. slot)
+    end
 end
 
 -- The discard toggle is native: a lone callback runs before it, and the post-callback's parameters can no longer
@@ -89,9 +96,18 @@ local HOOKS = {
     [BOTTLE_STATE .. ":Reroll"] = { BOTTLE_STATE, nil, function() Add("drinks reroll") end },
     [RULE_STATE .. ":Accept"] = { RULE_STATE, nil, function() Add("rule accept") end },
     ["/Script/Bacchus.BCS_MainGameSubsystem:PayFamRuleChangeCost"] = { nil, nil, function() Add("rule change") end },
-    [TRICK_STATE .. ":OnSelected_Card"] = { TRICK_STATE, nil, function(_, item) Add("trick " .. item:get().SkillItemID) end },
-    [TRICK_STATE .. ":OnTrickUseCanceled"] = { TRICK_STATE, nil, function() Add("cancel") end },
-    [TRICK_STATE .. ":K2_OnEndAbility"] = { TRICK_STATE, nil, function() Add("skip") end },
+    [TRICK_STATE .. ":OnSelected_Card"] = { TRICK_STATE, nil, function(_, item)
+        targetDue = true
+        Add("trick " .. item:get().SkillItemID)
+    end },
+    [TRICK_STATE .. ":OnTrickUseCanceled"] = { TRICK_STATE, nil, function()
+        targetDue = false
+        Add("cancel")
+    end },
+    [TRICK_STATE .. ":K2_OnEndAbility"] = { TRICK_STATE, nil, function()
+        targetDue = false
+        Add("skip")
+    end },
     ["/Script/Bacchus.BCS_Glass:Select"] = { nil, OnGlassSelect, function() end },
     ["/Script/Bacchus.BCS_HandCardsWidget:HandleDiscardCardSelected"] = { nil, BeforeDiscardToggle, AfterDiscardToggle },
     -- only a confirm the game takes: with too few cards marked it does nothing
@@ -136,7 +152,7 @@ end
 function Record.Uninstall()
     installed = false
     for path, ids in pairs(hooks) do pcall(UnregisterHook, path, ids[1], ids[2]) end
-    hooks, actions = {}, {}
+    hooks, actions, targetDue = {}, {}, false
 end
 
 function Record.Take()

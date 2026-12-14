@@ -57,6 +57,43 @@ class RecordTest(harness.BoutTestCase):
         first_turn(self, g)
         self.assertEqual(g.lua(TAKE).splitlines(), FIRST_TURN)
 
+    def test_record_takes_a_target_clicked_before_back_shows(self):
+        # the trick's glass can be clicked about 130 ms before its "Назад" shows; a quick player did (user's run)
+        g = self.guest
+        harness.load(g, 'record')
+        g.lua(GIVE_TRICK_1)
+        g.lua(TIPSY)
+        # a later turn, as in that run: on the first turn the glasses take clicks before any trick is pressed
+        self.assertTrue(harness.drive_until(
+            g, f'{HAND_SHOWN} and FindFirstOf("BCS_MainGameSubsystem").CurrentTurn >= 1 and #Actions.UsableTricks() > 0',
+            240))
+        g.lua('Record.Install()')
+        self.addCleanup(g.lua, 'Record.Uninstall()')
+        # press the trick, then click the center glass in the first frame the glasses take a click
+        pressed = g.value('''(function()
+            if not Actions.PlayTrick(1) then return false end
+            QUICK_DONE, QUICK_BACK_SHOWN, QUICK_CLOSED = false, nil, false
+            LoopInGameThreadWithDelay(0, function()
+                if QUICK_DONE then return true end
+                local m = FindFirstOf("BCS_MainGameSubsystem")
+                local open = FindFirstOf("BCS_ActorSelectionSubsystem"):IsSelectionEnabled()
+                if not open then QUICK_CLOSED = true return false end
+                if not QUICK_CLOSED or Actions.State() ~= "SelectTrickCard" then return false end
+                QUICK_BACK_SHOWN = m.TrickCancelButton:IsVisible()
+                m.GlassPlacementHandler:GetGlassCenter():Select(m.Player)
+                QUICK_DONE = true
+                return true
+            end)
+            return true
+        end)()''')
+        self.assertEqual(pressed, 'true')
+        until_true(g, 'QUICK_DONE', 30, 'click the glass once it takes a click')
+        self.assertEqual(g.value('QUICK_BACK_SHOWN'), 'false', 'the click came after "Назад" showed')
+        time.sleep(3)
+        # the game took that click as the trick's target: the trick does not wait for one
+        self.assertEqual(g.value('Actions.TrickTargetPending()'), 'false')
+        self.assertEqual(g.lua(TAKE).splitlines()[:2], ['trick 1', 'target 2'])
+
     def test_record_matches_the_discards_done(self):
         g = self.guest
         harness.load(g, 'record')
