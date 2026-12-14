@@ -1,4 +1,5 @@
 import hashlib
+import os
 import re
 import unittest
 import zipfile
@@ -35,6 +36,14 @@ class PackageTest(unittest.TestCase):
         ours = harness.ROOT / 'native' / 'build' / 'Game__Shipping__Win64' / 'bin' / 'UE4SS.dll'
         bundled = zipfile.ZipFile(DIST).read(WIN64 + 'ue4ss/UE4SS.dll')
         self.assertEqual(hashlib.sha256(bundled).hexdigest(), hashlib.sha256(ours.read_bytes()).hexdigest())
+
+    def test_nothing_names_this_machines_user(self):
+        # compilers write source paths into the DLLs; tools/build_dgrnet.ps1 builds through a drive letter instead
+        user = os.environ['USERNAME'].lower()
+        zip = zipfile.ZipFile(DIST)
+        found = [n for n in zip.namelist()
+                 if user.encode() in zip.read(n).lower() or user.encode('utf-16-le') in zip.read(n).lower()]
+        self.assertEqual(found, [])
 
     def test_our_mods_carry_their_license(self):
         # GPL v3: the license text goes with the binaries

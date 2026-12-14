@@ -43,7 +43,7 @@ git -C native/third_party/RE-UE4SS submodule update --init --recursive
 powershell -ExecutionPolicy Bypass -File tools/build_dgrnet.ps1
 ```
 
-The output is `native/build/DGRNet/DGRNet.dll` and `native/build/Game__Shipping__Win64/bin/UE4SS.dll`.
+The output is `native/build/DGRNet/DGRNet.dll` and `native/build/Game__Shipping__Win64/bin/UE4SS.dll`. The script builds through a temporary drive letter (`R:`, or pass `-Drive`), because compilers write source paths into the DLLs and these DLLs ship in the release archive.
 
 ## Installing for development
 
