@@ -24,10 +24,11 @@ class GateTest(harness.BoutTestCase):
 
     def test_hold_freezes_state_machine(self):
         g = self.guest
-        player_picks = ('Actions.State() == "SelectGlassPlayer" and '
-                        'FindFirstOf("BCS_ActorSelectionSubsystem"):IsSelectionEnabled()')
-        self.assertTrue(harness.drive_until(g, player_picks, 120))
-        # hold the moment the goddess's turn starts, before her AI can pick
+        # the first turn's tutorial still talks while glasses are selectable; GlassPickable waits for it
+        self.assertTrue(harness.drive_until(g, 'Actions.GlassPickable()', 120))
+        # hold the moment the goddess's turn starts, before her AI can pick; disarmed even if the test fails, or
+        # the next test's goddess turn would be held for a minute
+        self.addCleanup(g.lua, 'T_GATE_ARM = false')
         g.lua(f'if not T_GATE_NOTIFY then T_GATE_NOTIFY = true NotifyOnNewObject("{BARTENDER_STATE}", '
               'function() if T_GATE_ARM then T_GATE_ARM = false Gate.Hold("t", 60000) end end) end '
               'T_GATE_ARM = true')
