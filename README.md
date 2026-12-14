@@ -2,7 +2,7 @@
 
 A two-player mod for Drunken Goddess Reflux. One player is the human, the other is the goddess, each on their own PC with their own copy of the game, connected through Steam.
 
-If you just want to play, get the release archive from Nexus Mods. The text for players (install, keys, known limitations) is in [docs/release/0.0.1-nexus.md](docs/release/0.0.1-nexus.md).
+If you just want to play, get `DGRVersus-<version>.zip` from the [releases page](https://github.com/SagDeap/dgr-versus/releases) or from Nexus Mods. The release notes explain how to install it, the keys and the known limitations.
 
 Status: 0.0.1, an early alpha.
 
