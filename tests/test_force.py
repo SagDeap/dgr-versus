@@ -76,7 +76,7 @@ class MirrorTest(unittest.TestCase):
         before = saves.snapshot()
         host, guest = harness.bench()
         for g in (host, guest):
-            for m in ('challenge', 'actions', 'force', 'goddess'):
+            for m in ('challenge', 'actions', 'force', 'goddess', 'snapshot'):
                 harness.load(g, m)
             if g.value('Challenge.AtTitle()') != 'true':
                 g.lua('Challenge.ToTitle()')
@@ -89,10 +89,10 @@ class MirrorTest(unittest.TestCase):
             self.assertEqual(g.value('Challenge.StartNew()'), 'true')
         for g in (host, guest):
             harness.wait_for(g, 'Challenge.InMainGame()', 'true', 90)
-        # a new run takes its drinks from the player's progress; the mirror starts from the host's
-        options = host.value('Force.DrinkOptions()')
-        self.assertEqual(guest.value(f'Force.SetDrinkOptions("{options}")'), 'true')
-        self.assertEqual(guest.value('Force.DrinkOptions()'), options)
+        # a new run is built from the account's progress; the mirror starts from the host's
+        start = host.value('Snapshot.Take()')
+        self.assertEqual(guest.value(f'Snapshot.Apply([[{start}]])'), 'true')
+        self.assertEqual(guest.value(f'Snapshot.Diff(Snapshot.Take(), [[{start}]])'), '')
         results = {}
 
         # her glass is the guest's decision in PvP, not chance: both copies get the same one, the right glass (the
@@ -102,7 +102,8 @@ class MirrorTest(unittest.TestCase):
         def play(g):
             # an exception in a thread would not fail the test by itself
             try:
-                results[g.persona] = harness.auto_bout(g, 6, step=step)
+                # to the bust, where both stop at the same draw (a turn cap stops them a draw or two apart)
+                results[g.persona] = harness.auto_bout(g, 40, step=step)
             except Exception as e:
                 results[g.persona] = e
         threads = [threading.Thread(target=play, args=(g,)) for g in (host, guest)]
@@ -118,13 +119,10 @@ class MirrorTest(unittest.TestCase):
         for g in (host, guest):
             g.lua('Force.Uninstall()')
             g.lua('Goddess.Uninstall()')
-        # the rules she offers also come from the account's progress (one seeded draw gave rule 14 on the host and 4
-        # on the guest): until the start snapshot carries them (phase 1) the bouts are compared up to the first rule
-        histories = [h[:next((i for i, line in enumerate(h) if line.startswith('rule ')), len(h))] for h in histories]
-        n = min(len(h) for h in histories)
-        self.assertGreater(n, 5, f'too few random points recorded: {histories}')
+        self.assertGreater(len(histories[0]), 5, f'too few random points recorded: {histories}')
         self.maxDiff = None
-        self.assertEqual(histories[0][:n], histories[1][:n], f'bouts diverged ({results})')
+        self.assertEqual(histories[0], histories[1], f'bouts diverged ({results})')
+        self.assertEqual(results[host.persona], results[guest.persona])
         saves.assert_saves_unchanged(before)
 
 

@@ -48,3 +48,25 @@
 ## Трюки в автопилоте
 
 Политика «играть все трюки» зациклилась: трюк, ждущий стакан-цель, молча игнорирует недопустимый стакан (подсмотр уже открытого), а `BCS_Glass:Select(Player)` всё равно ставит ему `SelectedBy = Player`, после чего другие цели не принимаются. `UsableTricks` теперь спрашивает саму игру — `MainGameSubsystem:CanUseTrick(item, {})` (`CanSelect` виджета карты врёт, см. `phase0.md`, задача 4). Трюк «Проверка» уходит из руки при нажатии, до выбора цели. В PvP гость повторяет только цели, которые приняла игра хоста, так что это — про тестовые политики; трюки в покрывающих прогонах не играются.
+
+## Стартовый снимок (план 0.0.1, задача 3)
+
+Новый забег бесконечного режима строится из прогресса аккаунта, и два аккаунта стенда начинают его совсем по-разному (свежий забег, `StartNew` при заблокированных сохранениях):
+
+| Поле | `<host>` (хост) | `<guest>` (гость) | Как ставится |
+|---|---|---|---|
+| `PP.CurrentGameLevel` / `CurrentRound` / `ClearedRound` / `CurrentLevelWinCount` | 3 / 16 / 15 / 9 | 5 / 1 / 0 / 0 | свойство |
+| `PP.CurrentLP` / `CurrentMaxLP` / `CurrentPlayerLevel` | 1 / 3 / 13 | 0 / 0 / 1 | свойство |
+| `PP.CurrentAlcoholMax` / `PersistentAlcoholMaxBonus` / `CurrentRunAlcoholConsumed` | 27 / −13 / 44 | 15 / 0 / 0 | свойство |
+| `PP.BaseHandLimit` (`GetHandLimit`) / `InitialActiveTrickCount` | 5 (7) / 1 | 2 (2) / 0 | свойство |
+| `PP.CurrentSoulCapacity` / `CurrentSoulVariety` | 5 / 10 | 3 / 7 | свойство |
+| Монеты | 999 | 300 | `SetCoin` |
+| `PP.UnlockedSkillItems` | 1–10, 101–104 | 1–3 | массив ассетов `DA_SkillItemV2_%04d` |
+| `PP.UnlockedDrinks`, варианты колоды | 10 напитков | 2 | массив ассетов `DA_Drink_%04d`; `Force.SetDrinkOptions` |
+| Ранги трюков `SkillItemRanks` | 1–8: 3, 9: 1, 10: 2 | нет | `SetSkillRank(id, rank)` |
+| Рука | трюк 1 | пусто | `ClearCurrentSkillItems` + `AddCurrentSkillItemAllowOverLimit` |
+| Опьянение человека / богини (`DrinkerStatus`) | 0/54, 0/78 | 0/15, 0/9 | `SetAlcoholMax`, `SetCurrentAlcohol` |
+
+- Пул правил богини (`SelectRandomFamSkillItem()` без параметров) отдельного поля не требует: после переноса прогресса выбор правила у гостя совпал с хостом («rule 2» в обеих копиях).
+- **Проверено:** `MirrorTest` играет бой до перебора; история всех точек случайности совпадает целиком (правила включительно), исход боя тоже — два прогона подряд.
+- Не переносятся (на бой не влияют или не проверено): `CurrentTotalXP`, `CurrentEachRoundWinCounts`, `SeenSkillRanks`, `MainGameSubsystem.bLevelAdvancedOnThisStart`.
